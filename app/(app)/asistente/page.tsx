@@ -4,6 +4,7 @@ import { ViewHead } from '@/components/bits';
 import { TokenForm } from '@/components/token-form';
 import { revokeToken, savePermissions } from '@/lib/actions';
 import { TOOLS } from '@/lib/mcp-tools';
+import { origenPublico } from '@/lib/origen';
 
 export const metadata = { title: 'Asistente' };
 const CLIENTS = [['claude', 'Claude'], ['chatgpt', 'ChatGPT'], ['gemini', 'Gemini'], ['kimi', 'Kimi'], ['cursor', 'Cursor'], ['otro', 'Otra IA con MCP']];
@@ -12,7 +13,7 @@ export default async function Assistant({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const { supabase, user, spaces } = await getContext();
   const h = await headers();
-  const origin = `${h.get('x-forwarded-proto') ?? 'https'}://${h.get('host')}`;
+  const origin = origenPublico(h, `${h.get('x-forwarded-proto') ?? 'https'}://${h.get('host')}`);
   const [{ data: settings }, { data: access }, { data: tokens }, { data: log }] = await Promise.all([
     supabase.from('assistant_settings').select('*').eq('user_id', user.id).maybeSingle(),
     supabase.from('assistant_space_access').select('space_id, allowed').eq('user_id', user.id),

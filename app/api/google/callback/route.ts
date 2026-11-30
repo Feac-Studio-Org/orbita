@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { exchangeCode } from '@/lib/google';
 import { createClient } from '@/lib/supabase/server';
+import { origenPublico } from '@/lib/origen';
 
 export async function GET(request: NextRequest) {
   const url = request.nextUrl;
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest) {
   const { data } = await supabase.auth.getUser();
   if (!data.user) return NextResponse.redirect(new URL('/login', request.url));
   try {
-    const t = await exchangeCode(url.searchParams.get('code') ?? '', `${url.origin}/api/google/callback`);
+    const t = await exchangeCode(url.searchParams.get('code') ?? '', `${origenPublico(request.headers, url.origin)}/api/google/callback`);
     if (!t.refresh_token) return fail('Google no entregó acceso permanente. Quita Órbita en myaccount.google.com/permissions e intenta de nuevo.');
     const { error } = await supabase.rpc('google_save_connection', { p_email: t.email, p_refresh_token: t.refresh_token, p_scope: t.scope });
     if (error) return fail('No se pudo guardar la conexión: ' + error.message);

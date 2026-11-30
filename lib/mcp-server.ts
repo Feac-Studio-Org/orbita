@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { TOOLS } from './mcp-tools';
 import { CORS } from './oauth';
+import { origenPublico } from '@/lib/origen';
 
 // Servidor MCP por HTTP (transporte "Streamable HTTP", sin estado y con respuestas JSON).
 const VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
@@ -56,7 +57,7 @@ async function handle(m: Msg, token: string | null) {
 
 /** 401 con la dirección de los metadatos OAuth: así Claude, ChatGPT y otros inician el inicio de sesión solos. */
 function unauthorized(request: NextRequest) {
-  const origin = request.nextUrl.origin;
+  const origin = origenPublico(request.headers, request.nextUrl.origin);
   return NextResponse.json({ jsonrpc: '2.0', id: null, error: { code: -32001, message: 'Inicia sesión en Órbita para usar este conector.' } }, {
     status: 401,
     headers: { ...CORS, 'Access-Control-Expose-Headers': 'WWW-Authenticate', 'WWW-Authenticate': `Bearer realm="orbita", resource_metadata="${origin}/.well-known/oauth-protected-resource"` },
