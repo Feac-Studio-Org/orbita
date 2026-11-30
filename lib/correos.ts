@@ -59,7 +59,7 @@ const encabezado = (s: string) => `=?UTF-8?B?${b64(s)}?=`;
 const lineas = (s: string) => s.replace(/(.{76})/g, '$1\r\n');
 const limpio = (s: string) => String(s).replace(/[\r\n]/g, '');
 
-function mensaje({ de, para, asunto, texto, html }: { de: string; para: string; asunto: string; texto: string; html: string }) {
+export function mensaje({ de, para, asunto, texto, html }: { de: string; para: string; asunto: string; texto: string; html: string }) {
   const borde = `feac${crypto.randomBytes(12).toString('hex')}`;
   return [
     `From: ${encabezado(ESTUDIO.nombre)} <${limpio(de)}>`,
@@ -86,7 +86,7 @@ function mensaje({ de, para, asunto, texto, html }: { de: string; para: string; 
 }
 
 /** Cliente SMTP mínimo con TLS directo: la función no lleva dependencias. */
-function enviar({ host, port, user, pass, de, para, datos }: { host: string; port: number; user: string; pass: string; de: string; para: string; datos: string }) {
+export function enviar({ host, port, user, pass, de, para, datos }: { host: string; port: number; user: string; pass: string; de: string; para: string; datos: string }) {
   return new Promise<void>((resolve, reject) => {
     const s = tls.connect({ host, port, servername: host });
     s.setTimeout(9000, () => s.destroy(new Error('SMTP: tiempo agotado')));
@@ -171,4 +171,25 @@ export async function enviarEvento(evento: { event_type: string; event_data: Rec
     html: plantilla({ app, titulo, codigo: d.otp_code, enlace: d.link_url, minutos, logo: e.LOGO_URL }),
   });
   await enviar({ host: e.SMTP_HOST, port: Number(e.SMTP_PORT), user: e.SMTP_USER, pass: e.SMTP_PASS, de: e.CORREO_DESDE, para: user.email, datos });
+}
+
+/** Llave pública con la que G-Gesti firma sus avisos (la privada solo vive en su servidor). */
+const LLAVES_AVISOS: Record<string, Record<string, string>> = {
+  '79f5efbc610dfb7a': { kty: 'EC', crv: 'P-256', x: 'AhnLXHmgRAorCbf8A2Ny8lmtoKap6auP0yKJdUSgUf0', y: '0pB-TgV1CZ_WEfcOCjMb9QwsNG3CcPIgoUq7hnHN348' },
+};
+
+/** Valida el token ES256 de un aviso: firma de una app conocida, audiencia "correos" y sin vencer. */
+export function verificarAviso(auth: string | null): boolean {
+  const token = auth?.startsWith('Bearer ') ? auth.slice(7) : '';
+  const [h, c, s] = token.split('.');
+  if (!h || !c || !s) return false;
+  try {
+    const cab = JSON.parse(Buffer.from(h, 'base64url').toString());
+    const carga = JSON.parse(Buffer.from(c, 'base64url').toString());
+    const jwk = LLAVES_AVISOS[cab.kid];
+    if (!jwk || cab.alg !== 'ES256' || carga.aud !== 'correos' || !(carga.exp > Date.now() / 1000)) return false;
+    return crypto.verify('sha256', Buffer.from(`${h}.${c}`), { key: crypto.createPublicKey({ key: jwk, format: 'jwk' } as crypto.JsonWebKeyInput), dsaEncoding: 'ieee-p1363' }, Buffer.from(s, 'base64url'));
+  } catch {
+    return false;
+  }
 }
