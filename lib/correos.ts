@@ -150,7 +150,7 @@ export async function verificar(cuerpo: string, h: Headers) {
   return crypto.verify(
     null,
     Buffer.from(`${cabecera}.${carga}`),
-    crypto.createPublicKey({ key: jwk as crypto.JsonWebKey, format: 'jwk' }),
+    crypto.createPublicKey({ key: jwk, format: 'jwk' } as crypto.JsonWebKeyInput),
     Buffer.from(sello, 'base64url'),
   );
 }
