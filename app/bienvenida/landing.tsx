@@ -394,7 +394,7 @@ export function Landing() {
 
       <footer className="lp-foot">
         <span><img src="/logo.png" alt="" /> Órbita</span>
-        <span>Un producto de <a href="https://feac.vercel.app" target="_blank" rel="noreferrer">FEAC Estudio</a> · Cali, Colombia</span>
+        <span>Desarrollado por <a href="https://feac.app" target="_blank" rel="noreferrer">FEAC Estudio</a> · Cali, Colombia</span>
       </footer>
     </div>
   );
