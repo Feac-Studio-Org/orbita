@@ -178,6 +178,8 @@ const LLAVES_AVISOS: Record<string, Record<string, string>> = {
   '79f5efbc610dfb7a': { kty: 'EC', crv: 'P-256', x: 'AhnLXHmgRAorCbf8A2Ny8lmtoKap6auP0yKJdUSgUf0', y: '0pB-TgV1CZ_WEfcOCjMb9QwsNG3CcPIgoUq7hnHN348' },
   // Aluna (aluna.feac.app): avisos de moderación para el equipo.
   '6e6739d2a21a4ca7': { kty: 'EC', crv: 'P-256', x: 'dRQmjLh0B93ip3zWXLHEZMhiqOwNDqvivez2swYVGNI', y: 'vFwMzBFDK-cmBLFDXpfJcT7ew_kHvrHlKf7v9DbVgAg' },
+  // Aluna Institucional (aluna-institucional.feac.app): plazos vencidos y casos nuevos.
+  'cc24e0d7bc88f440': { kty: 'EC', crv: 'P-256', x: 'OlNzjhp4R4TYYqIx71KsBc26-7kzmjBO6P48fB-N638', y: 'ICPI8yjkyRYX8fNT8RoNjCw-A0XpW57PlqKj1jsG6Z4' },
 };
 
 /** Valida el token ES256 de un aviso: firma de una app conocida, audiencia "correos" y sin vencer. */
