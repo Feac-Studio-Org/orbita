@@ -125,14 +125,24 @@ function enviar({ host, port, user, pass, de, para, datos }: { host: string; por
   });
 }
 
+/** Proyectos de Neon cuyos correos salen por aquí: el de la variable (FEAC Fit) y G-Gesti. Son direcciones públicas. */
+const BASES_AUTH = () => [
+  process.env.NEON_AUTH_BASE_URL,
+  'https://ep-dark-moon-bbnaizxi.neonauth.c-15.us-east-1.aws.neon.tech/neondb/auth',
+].filter(Boolean) as string[];
+
 export async function verificar(cuerpo: string, h: Headers) {
   const firma = h.get('x-neon-signature');
   const kid = h.get('x-neon-signature-kid');
   const hora = h.get('x-neon-timestamp');
   if (!firma || !kid || !hora) return false;
   if (Date.now() - parseInt(hora, 10) > 5 * 60 * 1000) return false;
-  const r = await fetch(`${process.env.NEON_AUTH_BASE_URL}/.well-known/jwks.json`);
-  const jwk = (await r.json()).keys.find((k: { kid: string }) => k.kid === kid);
+  let jwk: unknown = null;
+  for (const base of BASES_AUTH()) {
+    const r = await fetch(`${base}/.well-known/jwks.json`).catch(() => null);
+    jwk = r?.ok ? (await r.json()).keys.find((k: { kid: string }) => k.kid === kid) : null;
+    if (jwk) break;
+  }
   if (!jwk) return false;
   const [cabecera, vacio, sello] = firma.split('.');
   if (vacio !== '') return false;
@@ -140,7 +150,7 @@ export async function verificar(cuerpo: string, h: Headers) {
   return crypto.verify(
     null,
     Buffer.from(`${cabecera}.${carga}`),
-    crypto.createPublicKey({ key: jwk, format: 'jwk' }),
+    crypto.createPublicKey({ key: jwk as crypto.JsonWebKey, format: 'jwk' }),
     Buffer.from(sello, 'base64url'),
   );
 }
