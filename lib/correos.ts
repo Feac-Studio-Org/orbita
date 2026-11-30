@@ -176,6 +176,8 @@ export async function enviarEvento(evento: { event_type: string; event_data: Rec
 /** Llave pública con la que G-Gesti firma sus avisos (la privada solo vive en su servidor). */
 const LLAVES_AVISOS: Record<string, Record<string, string>> = {
   '79f5efbc610dfb7a': { kty: 'EC', crv: 'P-256', x: 'AhnLXHmgRAorCbf8A2Ny8lmtoKap6auP0yKJdUSgUf0', y: '0pB-TgV1CZ_WEfcOCjMb9QwsNG3CcPIgoUq7hnHN348' },
+  // Aluna (aluna.feac.app): avisos de moderación para el equipo.
+  '6e6739d2a21a4ca7': { kty: 'EC', crv: 'P-256', x: 'dRQmjLh0B93ip3zWXLHEZMhiqOwNDqvivez2swYVGNI', y: 'vFwMzBFDK-cmBLFDXpfJcT7ew_kHvrHlKf7v9DbVgAg' },
 };
 
 /** Valida el token ES256 de un aviso: firma de una app conocida, audiencia "correos" y sin vencer. */
