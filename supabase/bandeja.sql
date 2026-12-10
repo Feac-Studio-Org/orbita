@@ -57,6 +57,8 @@ create table if not exists public.mail_rules (
   position int not null default 0,
   created_at timestamptz not null default now()
 );
+create index if not exists mail_rules_user on public.mail_rules (user_id);
+create index if not exists mail_rules_project on public.mail_rules (project_id);
 
 alter table public.mail_accounts enable row level security;
 alter table public.mail_messages enable row level security;
