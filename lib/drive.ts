@@ -100,9 +100,9 @@ export async function runBackup(supabase: SupabaseClient, userId: string): Promi
     for (const sp of spaces ?? []) {
       const spFolder = await folder(`folder:space:${sp.id}`, clean(sp.name), root);
       if (spaceFin.includes(sp.id)) {
-        const { data: fin } = await supabase.from('finance_entries').select('concept, amount, currency, period, status, next_charge, occurred_on, note').eq('space_id', sp.id).is('project_id', null).order('created_at');
+        const { data: fin } = await supabase.from('finance_entries').select('kind, concept, amount, currency, period, status, next_charge, occurred_on, note').eq('space_id', sp.id).is('project_id', null).order('created_at');
         const id = await drive.put({ id: ids.get(`sheet:spacefin:${sp.id}`), name: `${clean(sp.name)} · Finanzas del espacio`, parent: spFolder, kind: 'sheet',
-          content: csv([['Concepto', 'Valor', 'Moneda', 'Tipo', 'Estado', 'Próximo cobro', 'Fecha', 'Nota'], ...(fin ?? []).map((f) => [f.concept, f.amount, f.currency, PERIOD[f.period], FIN_STATUS[f.status], f.next_charge, f.occurred_on, f.note])]) });
+          content: csv([['Movimiento', 'Concepto', 'Valor', 'Moneda', 'Se repite', 'Estado', 'Próximo cobro', 'Fecha', 'Nota'], ...(fin ?? []).map((f) => [f.kind === 'income' ? 'Ingreso' : 'Gasto', f.concept, f.amount, f.currency, PERIOD[f.period], FIN_STATUS[f.status], f.next_charge, f.occurred_on, f.note])]) });
         await save(`sheet:spacefin:${sp.id}`, id); sheets++;
       }
       for (const p of (projects ?? []).filter((x) => x.space_id === sp.id)) {
@@ -130,9 +130,9 @@ export async function runBackup(supabase: SupabaseClient, userId: string): Promi
           await save(`sheet:tasks:${p.id}`, id); sheets++;
         }
         if (parts.includes('finance')) {
-          const { data: fin } = await supabase.from('finance_entries').select('concept, amount, currency, period, status, next_charge, occurred_on, note').eq('project_id', p.id).order('created_at');
+          const { data: fin } = await supabase.from('finance_entries').select('kind, concept, amount, currency, period, status, next_charge, occurred_on, note').eq('project_id', p.id).order('created_at');
           const id = await drive.put({ id: ids.get(`sheet:fin:${p.id}`), name: `${p.name} · Finanzas`, parent: pFolder, kind: 'sheet',
-            content: csv([['Concepto', 'Valor', 'Moneda', 'Tipo', 'Estado', 'Próximo cobro', 'Fecha', 'Nota'], ...(fin ?? []).map((f) => [f.concept, f.amount, f.currency, PERIOD[f.period], FIN_STATUS[f.status], f.next_charge, f.occurred_on, f.note])]) });
+            content: csv([['Movimiento', 'Concepto', 'Valor', 'Moneda', 'Se repite', 'Estado', 'Próximo cobro', 'Fecha', 'Nota'], ...(fin ?? []).map((f) => [f.kind === 'income' ? 'Ingreso' : 'Gasto', f.concept, f.amount, f.currency, PERIOD[f.period], FIN_STATUS[f.status], f.next_charge, f.occurred_on, f.note])]) });
           await save(`sheet:fin:${p.id}`, id); sheets++;
         }
       }

@@ -121,8 +121,9 @@ export async function createExpense(f: FormData) {
   const amount = Number(s(f, 'amount').replace(/\./g, '').replace(',', '.'));
   if (!(amount >= 0)) back(ret, 'Escribe un valor válido.');
   const period = s(f, 'period') || 'once';
+  const kind = s(f, 'kind') === 'income' ? 'income' : 'expense';
   const { error } = await supabase.from('finance_entries').insert({
-    space_id: s(f, 'space'), project_id: opt(f, 'project'), concept: s(f, 'concept'), amount, currency: s(f, 'currency') || 'COP',
+    kind, space_id: s(f, 'space'), project_id: opt(f, 'project'), concept: s(f, 'concept'), amount, currency: s(f, 'currency') || 'COP',
     period, status: s(f, 'status') || (period === 'once' ? 'paid' : 'active'), occurred_on: opt(f, 'occurred_on'),
     charge_day: opt(f, 'charge_day') ? Number(s(f, 'charge_day')) : null, note: s(f, 'note'), created_by: user.id,
   });
@@ -136,6 +137,73 @@ export async function setExpenseStatus(f: FormData) {
   await supabase.from('finance_entries').update({ status: s(f, 'status') }).eq('id', s(f, 'id'));
   revalidatePath('/finanzas');
   redirect(s(f, 'return') || '/finanzas');
+}
+
+/** Cambia concepto o valor desde la hoja de presupuesto, sin salir de la página. */
+export async function updateEntry(f: FormData) {
+  const { supabase } = await requireUser();
+  const patch: Record<string, unknown> = {};
+  if (f.has('concept') && s(f, 'concept')) patch.concept = s(f, 'concept');
+  if (f.has('amount')) {
+    const amount = Number(s(f, 'amount').replace(/\./g, '').replace(',', '.'));
+    if (amount >= 0) patch.amount = amount;
+  }
+  if (Object.keys(patch).length) await supabase.from('finance_entries').update(patch).eq('id', s(f, 'id'));
+  revalidatePath('/finanzas');
+}
+
+/* ---------- Ahorro ---------- */
+const num = (f: FormData, k: string) => Number(s(f, k).replace(/\./g, '').replace(',', '.'));
+
+export async function createGoal(f: FormData) {
+  const { supabase, user } = await requireUser();
+  const ret = s(f, 'return') || '/finanzas?vista=ahorro';
+  const target = num(f, 'target');
+  if (!s(f, 'name')) back(ret, 'Ponle un nombre a la meta.');
+  if (!(target >= 0)) back(ret, 'Escribe un valor válido para la meta.');
+  const { data, error } = await supabase.from('savings_goals').insert({
+    space_id: s(f, 'space'), name: s(f, 'name'), target, currency: s(f, 'currency') || 'COP', due_on: opt(f, 'due_on'), note: s(f, 'note'), created_by: user.id,
+  }).select('id').single();
+  if (error) back(ret, 'No se pudo crear la meta: ' + error.message);
+  const first = num(f, 'saved');
+  if (data && first > 0) await supabase.from('savings_moves').insert({ goal_id: data.id, space_id: s(f, 'space'), amount: first, note: 'Lo que ya tenía ahorrado', created_by: user.id });
+  revalidatePath('/finanzas');
+  redirect(ret);
+}
+
+export async function addSavingMove(f: FormData) {
+  const { supabase, user } = await requireUser();
+  const ret = s(f, 'return') || '/finanzas?vista=ahorro';
+  const amount = num(f, 'amount');
+  if (!(amount > 0)) back(ret, 'Escribe un valor mayor que cero.');
+  const { error } = await supabase.from('savings_moves').insert({
+    goal_id: s(f, 'goal'), space_id: s(f, 'space'), amount: s(f, 'dir') === 'out' ? -amount : amount,
+    occurred_on: opt(f, 'occurred_on') ?? undefined, note: s(f, 'note'), created_by: user.id,
+  });
+  if (error) back(ret, 'No se pudo anotar: ' + error.message);
+  revalidatePath('/finanzas');
+  redirect(ret);
+}
+
+export async function deleteSavingMove(f: FormData) {
+  const { supabase } = await requireUser();
+  await supabase.from('savings_moves').delete().eq('id', s(f, 'id'));
+  revalidatePath('/finanzas');
+  redirect(s(f, 'return') || '/finanzas?vista=ahorro');
+}
+
+export async function setGoalDone(f: FormData) {
+  const { supabase } = await requireUser();
+  await supabase.from('savings_goals').update({ done: s(f, 'done') === '1' }).eq('id', s(f, 'id'));
+  revalidatePath('/finanzas');
+  redirect(s(f, 'return') || '/finanzas?vista=ahorro');
+}
+
+export async function deleteGoal(f: FormData) {
+  const { supabase } = await requireUser();
+  await supabase.from('savings_goals').delete().eq('id', s(f, 'id'));
+  revalidatePath('/finanzas');
+  redirect(s(f, 'return') || '/finanzas?vista=ahorro');
 }
 
 export async function deleteExpense(f: FormData) {

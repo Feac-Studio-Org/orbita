@@ -130,3 +130,27 @@ export function Ring({ pct, color, size = 56 }: { pct: number; color: string; si
     </svg>
   );
 }
+
+/** Columnas en pares por periodo (por ejemplo, ingresos contra gastos). Pasar el cursor muestra el valor. */
+export function PairColumns({ labels, series, format = (n: number) => String(n), height = 190 }: { labels: string[]; series: { name: string; color: string; values: number[] }[]; format?: (n: number) => string; height?: number }) {
+  const max = Math.max(1, ...series.flatMap((s) => s.values));
+  return (
+    <div className="pair">
+      <div className="legend">{series.map((s) => <span key={s.name}><i style={{ background: s.color }} />{s.name} <b className="num">{format(s.values.reduce((a, b) => a + b, 0))}</b></span>)}</div>
+      <div className="pair-plot" style={{ height }} role="img" aria-label={series.map((s) => `${s.name}: ${labels.map((l, i) => `${l} ${format(s.values[i])}`).join(', ')}`).join('. ')}>
+        {labels.map((l, i) => (
+          <div className="pair-item" key={l + i}>
+            <div className="pair-bars">
+              {series.map((s) => (
+                <span key={s.name} className="pair-hit" tabIndex={0} data-tip={`${s.name} · ${l}: ${format(s.values[i])}`}>
+                  <i style={{ height: Math.max((s.values[i] / max) * 100, s.values[i] ? 2 : 0) + '%', background: s.color }} />
+                </span>
+              ))}
+            </div>
+            <span className="cols-lab">{l}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
