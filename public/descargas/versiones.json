@@ -1,15 +1,15 @@
 {
   "android": {
-    "version": "1.3.5",
-    "build": 13,
-    "url": "https://orbita-feac.vercel.app/descargas/orbita.apk?v=13",
-    "notes": "Ahora revisa si hay versión nueva también al volver a la app, no solo al abrirla."
+    "version": "1.3.6",
+    "build": 14,
+    "url": "https://orbita-feac.vercel.app/descargas/orbita.apk?v=14",
+    "notes": "Perfil: nueva sección Cuentas conectadas para conectar tu correo, Google Calendar y la copia en Google Drive."
   },
   "calendario": {
-    "version": "1.3.5",
-    "build": 13,
-    "url": "https://orbita-feac.vercel.app/descargas/orbita-calendario.apk?v=13",
-    "notes": "Ahora revisa si hay versión nueva también al volver a la app, no solo al abrirla."
+    "version": "1.3.6",
+    "build": 14,
+    "url": "https://orbita-feac.vercel.app/descargas/orbita-calendario.apk?v=14",
+    "notes": "Perfil: nueva sección Cuentas conectadas para conectar tu correo, Google Calendar y la copia en Google Drive."
   },
   "escritorio": {
     "version": "2.2.0",
