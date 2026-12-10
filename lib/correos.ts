@@ -7,8 +7,8 @@ import tls from 'node:tls';
 const ESTUDIO = {
   nombre: 'FEAC Estudio',
   lema: 'Software que resuelve problemas reales',
-  web: 'https://feac.vercel.app',
-  contacto: 'contactofeac@gmail.com',
+  web: 'https://feac.app',
+  contacto: 'contacto@feac.app',
   instagram: 'https://www.instagram.com/feac_studio',
 };
 
