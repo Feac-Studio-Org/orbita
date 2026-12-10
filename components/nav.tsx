@@ -8,8 +8,8 @@ type NavProject = { key: string; name: string; color: string; logo?: string | nu
 type NavSpace = { id: string; name: string; kind: string; roleLabel: string; isOwner: boolean; portfolio: boolean; members: boolean; projects: NavProject[] };
 type Props = {
   name: string; initial: string; avatarUrl?: string | null; spaces: NavSpace[];
-  modules: { tasks: boolean; habits: boolean; projects: boolean; notes: boolean; goals: boolean; review: boolean; messages: boolean; finance: boolean; assistant: boolean; calendar: boolean; bases: boolean };
-  counts: { tasks: number };
+  modules: { tasks: boolean; habits: boolean; projects: boolean; notes: boolean; goals: boolean; review: boolean; messages: boolean; finance: boolean; assistant: boolean; calendar: boolean; bases: boolean; mail?: boolean };
+  counts: { tasks: number; mail?: number };
   unread: number;
 };
 
@@ -78,6 +78,7 @@ export function Sidebar({ name, initial, avatarUrl, spaces, modules, unread, cou
         {modules.calendar && item('/calendario', 'Calendario', 'cal')}
         {modules.notes && item('/notas', 'Notas', 'note')}
         {modules.review && item('/revision', 'Revisión', 'chart')}
+        {modules.mail && item('/bandeja', 'Bandeja', 'mail', counts.mail ? <span className="count">{counts.mail}</span> : null)}
         {modules.messages && item('/mensajes', 'Mensajes', 'msg')}
         {modules.finance && item('/finanzas', 'Finanzas', 'money')}
       </nav>
@@ -127,7 +128,7 @@ export function Sidebar({ name, initial, avatarUrl, spaces, modules, unread, cou
 
 const TITULOS: [string, string][] = [
   ['/tareas', 'Tareas'], ['/habitos', 'Hábitos'], ['/proyectos', 'Proyectos'], ['/metas', 'Metas'], ['/calendario', 'Calendario'], ['/notas', 'Notas'],
-  ['/revision', 'Revisión'], ['/mensajes', 'Mensajes'], ['/finanzas', 'Finanzas'], ['/notificaciones', 'Notificaciones'], ['/ajustes', 'Ajustes'],
+  ['/revision', 'Revisión'], ['/mensajes', 'Mensajes'], ['/bandeja', 'Bandeja'], ['/finanzas', 'Finanzas'], ['/notificaciones', 'Notificaciones'], ['/ajustes', 'Ajustes'],
   ['/perfil', 'Perfil'], ['/asistente', 'Asistente'], ['/buscar', 'Buscar'], ['/personal', 'Bases de datos'], ['/portafolio', 'Portafolio'], ['/miembros', 'Miembros'], ['/p/', 'Proyecto'], ['/t/', 'Tarea'],
 ];
 

@@ -10,10 +10,11 @@ export const maxDuration = 300;
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { supabase, user, profile, spaces, modules } = await getContext();
-  const [{ count }, { data: bk }, { count: tasksDue }] = await Promise.all([
+  const [{ count }, { data: bk }, { count: tasksDue }, { count: mailUnread }] = await Promise.all([
     supabase.from('notifications').select('id', { count: 'exact', head: true }).eq('user_id', user.id).is('read_at', null),
     supabase.from('backup_settings').select('auto_weekly, last_run').eq('user_id', user.id).maybeSingle(),
     supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('user_id', user.id).is('done_at', null).lte('due_date', todayISO()),
+    modules.mail ? supabase.from('mail_messages').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('unread', true) : Promise.resolve({ count: 0 }),
   ]);
   const backupDue = !!bk?.auto_weekly && (!bk.last_run || Date.now() - new Date(bk.last_run).getTime() > 7 * 864e5);
   const name = profile?.full_name || user.email || '';
@@ -26,7 +27,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="app">
       {backupDue && <AutoBackup />}
       <Suspense>
-        <Sidebar name={name} initial={initial(name)} avatarUrl={profile?.avatar_url} spaces={navSpaces} modules={modules} unread={count ?? 0} counts={{ tasks: tasksDue ?? 0 }} />
+        <Sidebar name={name} initial={initial(name)} avatarUrl={profile?.avatar_url} spaces={navSpaces} modules={modules} unread={count ?? 0} counts={{ tasks: tasksDue ?? 0, mail: mailUnread ?? 0 }} />
       </Suspense>
       <div className="main">
         <header className="top">

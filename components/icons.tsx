@@ -2,6 +2,7 @@ const P = {
   home: <path d="M2.5 7 8 2.5 13.5 7v6.5h-11Z" />,
   bell: <path d="M4 11V7a4 4 0 0 1 8 0v4l1.2 1.5H2.8Z" />,
   cal: <><rect x="2.5" y="3.5" width="11" height="10" rx="2" /><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3" /></>,
+  mail: <><rect x="2" y="3.5" width="12" height="9" rx="2" /><path d="m2.5 4.5 5.5 4 5.5-4" /></>,
   msg: <path d="M2.5 3.5h11v7h-6l-3 2.5v-2.5h-2Z" />,
   money: <><rect x="2" y="4" width="12" height="8.5" rx="2" /><path d="M2 7h12" /></>,
   plug: <><path d="M6 2v3M10 2v3M4.5 5h7v2.5a3.5 3.5 0 0 1-7 0Z" /><path d="M8 11v3" /></>,
