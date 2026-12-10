@@ -12,7 +12,7 @@
     "notes": "Finanzas: ingresos, resumen del mes, gráfica de los últimos 6 meses y metas de ahorro."
   },
   "escritorio": {
-    "version": "2.2.0",
-    "notes": "Aviso de actualización dentro de la app: un clic descarga e instala."
+    "version": "2.2.1",
+    "notes": "Conectar Zoho Mail y Google (Calendario, Drive, Gmail) ya funciona dentro de la app."
   }
 }
