@@ -24,9 +24,18 @@ export default async function Assistant({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <ViewHead label="Módulo opcional · se apaga en Ajustes" title="Asistente" text="Órbita no trae una IA propia. Conectas la que ya usas por MCP y, desde su app, por texto o por voz, le pides que registre avances, cree tareas, consulte tu día o anote gastos." />
+      <ViewHead label="Módulo opcional · se apaga en Ajustes" title="Asistente" text="Órbita no tiene un chat de IA propio: se conecta a la IA que ya usas. Tú le hablas en su app (Claude, ChatGPT u otra), con texto o voz, y ella consulta y actualiza tu Órbita." />
       {sp.ok && <p className="ok-msg" role="status">{sp.ok}</p>}
       {sp.error && <p className="err" role="alert">{sp.error}</p>}
+      <section className="panel as-como">
+        <div className="panel-head"><h2>Cómo funciona</h2><span className="label">Una sola vez por IA</span></div>
+        <ol className="as-pasos">
+          <li><b>Conecta</b><span>Pega la dirección de abajo como conector en tu IA y entra con tu cuenta de Órbita.</span></li>
+          <li><b>Pídele en su app</b><span>Abre Claude o ChatGPT como siempre y menciona Órbita: «¿qué tengo hoy en Órbita?», «registra en Órbita que terminé GG-6».</span></li>
+          <li><b>Ella actúa en Órbita</b><span>Consulta, registra avances, crea tareas o anota gastos según los permisos que des aquí. Todo queda en «Lo que hizo tu IA».</span></li>
+        </ol>
+        <p className="note">La conversación ocurre en la app de tu IA, no dentro de Órbita, y usa tu suscripción de siempre.</p>
+      </section>
       <div className="grid g-home">
         <section className="panel">
           <div className="panel-head"><h2>Conectar tu IA</h2><span className="label">Recomendado</span></div>

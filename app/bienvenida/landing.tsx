@@ -12,7 +12,9 @@ const MODULES = [
     i: <><rect x="3" y="6" width="18" height="13" rx="2.5" /><path d="M3 10h18M16 15h2" /></> },
   { k: 'mensajes', t: 'Mensajes y llamadas', d: 'Canales por espacio y proyecto, en tiempo real, con llamadas de voz, video y pantalla compartida a un toque.', b: ['Canales privados por proyecto', 'Llamadas sin instalar nada', 'Avisos en el celular'],
     i: <><path d="M4 5h16v11H9l-5 4Z" /><path d="M8 10h8" /></> },
-  { k: 'asistente', t: 'Tu IA, conectada', d: 'Órbita no trae una IA propia: conectas la que ya usas por MCP. Le hablas desde su app y ella registra avances, crea tareas y te cuenta tu día.', b: ['Claude, ChatGPT y otras', 'Permisos por espacio', 'Registro de todo lo que hace'],
+  { k: 'bandeja', t: 'Bandeja de correo', d: 'Los correos de tus cuentas de trabajo, estudio y personales en un solo lugar, con filtros por cuenta, carpeta y proyecto. Un correo se vuelve tarea con un toque.', b: ['Zoho, Gmail e IMAP', 'Reglas que asignan proyecto', 'Solo lectura'],
+    i: <><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m4 7 8 6 8-6" /></> },
+  { k: 'asistente', t: 'Tu IA, conectada', d: 'Órbita no tiene un chat de IA propio: se conecta a la que ya usas por MCP. Tú le hablas en su app, con texto o voz, y ella registra avances, crea tareas y te cuenta tu día en Órbita.', b: ['Claude, ChatGPT y otras', 'Permisos por espacio', 'Registro de todo lo que hace'],
     i: <><path d="M9 3v4M15 3v4M7 7h10v4a5 5 0 0 1-10 0Z" /><path d="M12 16v5" /></> },
 ];
 
@@ -39,7 +41,7 @@ const WHY: [string, string][] = [
 const POINTS: [string, string][] = [
   ['Todo conectado', 'Una tarea sabe a qué proyecto, épica, documento y gasto pertenece.'],
   ['Privado por diseño', 'Cada persona ve solo sus proyectos; la regla vive en la base de datos.'],
-  ['Tu IA trabaja contigo', 'Claude o ChatGPT registran avances y crean tareas por ti, con permisos.'],
+  ['Tu IA trabaja contigo', 'Desde su app, Claude o ChatGPT registran avances y crean tareas en Órbita, con permisos.'],
   ['Tus datos son tuyos', 'Copia de seguridad en tu Google Drive, en carpetas por espacio y proyecto.'],
 ];
 
@@ -50,7 +52,8 @@ const FEATS = [
   { t: 'Finanzas', b: ['Gastos únicos y suscripciones', 'Separadas por espacio y proyecto', 'Aviso antes de cada cobro', 'Pesos y dólares'] },
   { t: 'Mensajes y llamadas', b: ['Canales por espacio y proyecto', 'Mensajes en tiempo real', 'Llamadas de voz, video y pantalla', 'Sin instalar nada'] },
   { t: 'Portafolio', b: ['Avance por proyecto', 'Tareas cerradas por semana', 'Carga de cada persona', 'Gasto mensual del espacio'] },
-  { t: 'Asistente por MCP', b: ['Claude, ChatGPT y otras IA', 'Entras con tu cuenta, sin claves', 'Permisos por espacio', 'Registro de todo lo que hace'] },
+  { t: 'Bandeja de correo', b: ['Trabajo, estudio y personal juntos', 'Filtros por cuenta, carpeta y proyecto', 'Reglas que asignan proyecto', 'Tareas desde un correo'] },
+  { t: 'Asistente por MCP', b: ['Claude, ChatGPT y otras IA', 'Le hablas en su app; ella actúa en Órbita', 'Permisos por espacio', 'Registro de todo lo que hace'] },
   { t: 'Apps y respaldo', b: ['Windows, Mac, Linux y Android', 'Modo sin conexión en el celular', 'Copia en Google Drive', 'Tú eliges qué se respalda'] },
 ];
 
@@ -310,14 +313,14 @@ export function Landing() {
           </div>
           <div className="ai-copy">
             <span className="eyebrow reveal">Asistente por MCP</span>
-            <h2 className="reveal">Habla con tu IA. <span className="serif">Órbita escucha.</span></h2>
-            <p className="reveal">Pegas una dirección en Claude, ChatGPT o cualquier IA compatible, entras con tu cuenta y listo. Desde ese momento, desde el carro o caminando, le dices qué hiciste y ella lo registra.</p>
+            <h2 className="reveal">Tu IA, <span className="serif">trabajando en Órbita.</span></h2>
+            <p className="reveal">Órbita no tiene un chat de IA propio. Se conecta a la que ya usas, como Claude o ChatGPT. Sigues hablándole en su app, con texto o voz, desde el carro o caminando, y ella consulta y actualiza tu Órbita.</p>
             <ol className="steps reveal">
-              <li><b>Conecta</b> la dirección de Órbita como conector MCP.</li>
-              <li><b>Autoriza</b> con tu cuenta. Sin copiar claves.</li>
-              <li><b>Habla</b>: «registra que terminé el diseño y crea la tarea de pruebas».</li>
+              <li><b>Conecta</b> la dirección de Órbita como conector en tu IA.</li>
+              <li><b>Autoriza</b> con tu cuenta de Órbita. Sin copiar claves.</li>
+              <li><b>Pídele</b> en su app: «registra en Órbita que terminé el diseño y crea la tarea de pruebas».</li>
             </ol>
-            <p className="note reveal">Tú decides qué espacios ve y qué puede hacer. Nunca borra nada, y todo lo que hace queda registrado.</p>
+            <p className="note reveal">Usas tu suscripción de siempre: Órbita no cobra por la IA. Tú decides qué espacios ve y qué puede hacer; nunca borra nada y todo lo que hace queda registrado.</p>
           </div>
         </section>
 
@@ -361,7 +364,7 @@ export function Landing() {
             </Phone>
             <Phone tilt={6}>
               <div className="ps-head"><small>TU IA, CONECTADA</small><b>Asistente</b></div>
-              <div className="ps-card"><small>Hablar ahora</small><div className="ps-btn">Abrir Claude</div><div className="ps-btn ghost">Abrir ChatGPT</div></div>
+              <div className="ps-card"><small>IAs conectadas</small>{['Claude · conectada', 'ChatGPT · conectada'].map((t) => <div key={t} className="ps-task done"><i />{t}</div>)}</div>
               <div className="ps-card"><small>Lo que hizo tu IA</small>
                 {['APP-14 pasó a Hecho', 'Creó APP-15: pruebas', 'Anotó gasto: dominio'].map((t) => <div key={t} className="ps-task done"><i />{t}</div>)}
               </div>
@@ -384,7 +387,7 @@ export function Landing() {
         <section className="final">
           <div className="final-orbit" aria-hidden="true"><div className="fo" /><div className="fo b" /></div>
           <h2 className="reveal">Entra en <span className="serif">órbita</span>.</h2>
-          <p className="reveal">Crea tu cuenta, trae tus proyectos y conecta tu IA en minutos.</p>
+          <p className="reveal">Crea tu cuenta, trae tus proyectos y conecta tu correo y tu IA en minutos.</p>
           <div className="hero-cta reveal" style={{ justifyContent: 'center' }}>
             <a className="btn solid" href="/login?modo=registro">Crear mi cuenta</a>
             <a className="btn ghost" href="/login">Ya tengo cuenta</a>

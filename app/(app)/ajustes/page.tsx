@@ -18,7 +18,7 @@ const TOOLS = [
 const MODS = [
   ['messages', 'Mensajes', 'Conversaciones directas y canales por espacio. Si trabajas solo, apágalo.'],
   ['finance', 'Finanzas', 'Gastos, suscripciones e ingresos, separados por espacio y por proyecto.'],
-  ['assistant', 'Asistente (MCP)', 'Conecta la IA que prefieras para que lea y actualice tus espacios.'],
+  ['assistant', 'Asistente (MCP)', 'Conecta la IA que ya usas: le hablas en su app y ella lee y actualiza tus espacios.'],
   ['mail', 'Bandeja de correo', 'Los correos de tus cuentas (trabajo, estudio, personal) en Órbita, con filtros por cuenta, carpeta y proyecto.'],
   ['calendar', 'Calendario', 'Semana con tu horario y, si lo conectas, Google Calendar.'],
   ['bases', 'Bases de datos propias', 'Tablas a tu medida en tu espacio personal.'],

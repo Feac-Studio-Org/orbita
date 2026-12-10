@@ -4,7 +4,7 @@ import './landing.css';
 
 export const metadata: Metadata = {
   title: 'Órbita · Todo tu trabajo, en órbita',
-  description: 'Proyectos, documentos, calendario, finanzas, mensajes y tu IA conectada por MCP, en un solo lugar. Un producto de FEAC Estudio.',
+  description: 'Proyectos, documentos, calendario, finanzas, mensajes, tu correo y tu IA conectada por MCP, en un solo lugar. Un producto de FEAC Estudio.',
   robots: { index: true, follow: true },
   openGraph: { title: 'Órbita', description: 'Todo tu trabajo, en órbita. Un producto de FEAC Estudio.', images: ['/icon-512.png'] },
 };

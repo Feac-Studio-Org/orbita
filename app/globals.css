@@ -1168,3 +1168,10 @@ details.bj-opcion .form { width: 100%; }
   .bj-filtros { grid-template-columns: minmax(0, 1fr); }
   .bj-check { justify-self: start; }
 }
+
+/* ---------- Asistente: cómo funciona ---------- */
+.as-pasos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; list-style: none; counter-reset: paso; }
+.as-pasos li { counter-increment: paso; display: grid; gap: 4px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--ink-3); }
+.as-pasos li b::before { content: counter(paso) '. '; color: var(--violet-hi); }
+.as-pasos span { font-size: 13px; color: var(--mute); line-height: 1.5; }
+@media (max-width: 860px) { .as-pasos { grid-template-columns: minmax(0, 1fr); } }
