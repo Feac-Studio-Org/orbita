@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { getContext } from '@/lib/data';
 import { ViewHead } from '@/components/bits';
 import { DeleteButton } from '@/components/delete-button';
+import { BotonConectar } from '@/components/bandeja-conectar';
 import { actualizarCuenta, agregarImap, aplicarReglas, borrarRegla, crearRegla, quitarCuenta } from '@/lib/bandeja/actions';
 import { COLORES, ETIQUETAS, PROVEEDOR, type Cuenta, type Regla } from '@/lib/bandeja/tipos';
 import { zohoConfigurado } from '@/lib/bandeja/zoho';
@@ -72,7 +73,7 @@ export default async function Cuentas({ searchParams }: { searchParams: Promise<
               <b>{t}</b>
               <span className="muted">{d}</span>
               <select className="inp sm" name="etiqueta" defaultValue={p === 'zoho' ? 'trabajo' : 'personal'} aria-label={`Grupo de la cuenta de ${t}`}>{ETIQUETAS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-              {ok && listo ? <button className="pill solid mini" type="submit">Conectar {t}</button> : <span className="note">Falta configurar {t} en el servidor.</span>}
+              {ok && listo ? <BotonConectar proveedor={p} texto={`Conectar ${t}`} /> : <span className="note">Falta configurar {t} en el servidor.</span>}
             </form>
           ))}
           <details className="bj-opcion">

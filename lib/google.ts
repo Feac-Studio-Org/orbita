@@ -14,7 +14,7 @@ export function googleConfigured() {
 export function authUrl(redirectUri: string, state: string, scopes: string[] = SCOPES) {
   const q = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID!, redirect_uri: redirectUri, response_type: 'code', scope: scopes.join(' '),
-    access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true', state,
+    access_type: 'offline', prompt: 'select_account consent', include_granted_scopes: 'true', state,
   });
   return `${AUTH}?${q}`;
 }

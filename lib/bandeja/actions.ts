@@ -135,3 +135,12 @@ export async function aplicarReglas() {
   revalidatePath('/bandeja');
   volver('/bandeja/cuentas', n ? `Reglas aplicadas: ${n} correos cambiaron de proyecto.` : 'Las reglas ya estaban al día.', 'ok');
 }
+
+/** App de escritorio: pase de un solo uso para conectar la cuenta en el navegador del sistema, donde ya están abiertas las cuentas. */
+export async function paseNavegador(proveedor: string, grupo: string) {
+  const { supabase } = await requireUser();
+  const p = proveedor === 'google' ? 'google' : 'zoho';
+  const { data, error } = await supabase.rpc('bandeja_pase_crear', { p_proveedor: p, p_etiqueta: etiqueta(grupo) });
+  if (error || !data) return { error: 'No se pudo preparar la conexión. Intenta de nuevo.' };
+  return { ruta: `/api/bandeja/navegador?pase=${data as string}` };
+}

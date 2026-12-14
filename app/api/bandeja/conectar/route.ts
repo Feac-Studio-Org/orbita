@@ -27,5 +27,6 @@ export async function GET(request: NextRequest) {
   const opts = { httpOnly: true, secure: true, sameSite: 'lax' as const, maxAge: 600, path: '/api/bandeja' };
   res.cookies.set('b_state', state, opts);
   res.cookies.set('b_que', `${proveedor}:${etiqueta}`, opts);
+  res.cookies.delete({ name: 'b_pase', path: '/api/bandeja' }); // por si quedó uno de una conexión desde la app
   return res;
 }
