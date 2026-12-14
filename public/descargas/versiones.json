@@ -12,7 +12,7 @@
     "notes": "Finanzas: ingresos, resumen del mes, gráfica de los últimos 6 meses y metas de ahorro."
   },
   "escritorio": {
-    "version": "2.2.1",
-    "notes": "Conectar Zoho Mail y Google (Calendario, Drive, Gmail) ya funciona dentro de la app."
+    "version": "2.2.2",
+    "notes": "Conectar Gmail o Zoho Mail abre tu navegador, donde ya están abiertas tus cuentas."
   }
 }
