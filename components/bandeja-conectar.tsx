@@ -7,7 +7,7 @@ import { paseNavegador } from '@/lib/bandeja/actions';
  * Botón "Conectar". En la web envía el formulario como siempre. En la app de escritorio abre la conexión
  * en el navegador del sistema (donde ya están abiertas las cuentas) y, al volver a la app, recarga la lista.
  */
-export function BotonConectar({ proveedor, texto }: { proveedor: 'zoho' | 'google'; texto: string }) {
+export function BotonConectar({ proveedor, texto }: { proveedor: 'zoho' | 'google' | 'microsoft'; texto: string }) {
   const router = useRouter();
   const [esperando, setEsperando] = useState(false);
   const [error, setError] = useState('');

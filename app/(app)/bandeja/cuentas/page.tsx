@@ -6,6 +6,7 @@ import { BotonConectar } from '@/components/bandeja-conectar';
 import { actualizarCuenta, agregarImap, aplicarReglas, borrarRegla, crearRegla, quitarCuenta } from '@/lib/bandeja/actions';
 import { COLORES, ETIQUETAS, PROVEEDOR, type Cuenta, type Regla } from '@/lib/bandeja/tipos';
 import { zohoConfigurado } from '@/lib/bandeja/zoho';
+import { outlookConfigurado } from '@/lib/bandeja/outlook';
 import { googleConfigured } from '@/lib/google';
 import { bandejaConfigurada } from '@/lib/bandeja/cifrado';
 
@@ -67,7 +68,7 @@ export default async function Cuentas({ searchParams }: { searchParams: Promise<
       <section className="panel">
         <div className="panel-head"><h2>Conectar una cuenta</h2><span className="label">Órbita solo lee</span></div>
         <div className="bj-conectar">
-          {([['zoho', 'Zoho Mail', 'Para los correos @feac.app. Se ven todas sus carpetas.', zohoConfigurado()], ['google', 'Gmail', 'Cuentas de Gmail o de Google Workspace, como las de muchas universidades.', googleConfigured()]] as const).map(([p, t, d, ok]) => (
+          {([['zoho', 'Zoho Mail', 'Para los correos @feac.app. Se ven todas sus carpetas.', zohoConfigurado()], ['google', 'Gmail', 'Cuentas de Gmail o de Google Workspace, como las de muchas universidades.', googleConfigured()], ['microsoft', 'Outlook', 'Outlook, Hotmail o Live, y correos de empresas o universidades con Microsoft 365.', outlookConfigurado()]] as const).map(([p, t, d, ok]) => (
             <form key={p} className="bj-opcion" action="/api/bandeja/conectar" method="get">
               <input type="hidden" name="proveedor" value={p} />
               <b>{t}</b>
@@ -77,7 +78,7 @@ export default async function Cuentas({ searchParams }: { searchParams: Promise<
             </form>
           ))}
           <details className="bj-opcion">
-            <summary><b>Otra cuenta (IMAP)</b><span className="muted">Outlook, Yahoo, iCloud o el correo de la universidad, con una contraseña de aplicación.</span></summary>
+            <summary><b>Otra cuenta (IMAP)</b><span className="muted">Yahoo, iCloud u otro servidor que acepte IMAP con una contraseña de aplicación. Para Outlook usa la opción de arriba.</span></summary>
             <form className="form" action={agregarImap}>
               <input className="inp" name="email" type="email" placeholder="Correo" required aria-label="Correo" />
               <input className="inp" name="pass" type="password" placeholder="Contraseña de aplicación" required autoComplete="off" aria-label="Contraseña de aplicación" />

@@ -1,8 +1,8 @@
-export type Proveedor = 'zoho' | 'google' | 'imap';
+export type Proveedor = 'zoho' | 'google' | 'microsoft' | 'imap';
 export type Etiqueta = 'trabajo' | 'estudio' | 'personal' | 'otro';
 
 export const ETIQUETAS: [Etiqueta, string][] = [['trabajo', 'Trabajo'], ['estudio', 'Estudio'], ['personal', 'Personal'], ['otro', 'Otra']];
-export const PROVEEDOR: Record<Proveedor, string> = { zoho: 'Zoho Mail', google: 'Gmail', imap: 'IMAP' };
+export const PROVEEDOR: Record<Proveedor, string> = { zoho: 'Zoho Mail', google: 'Gmail', microsoft: 'Outlook', imap: 'IMAP' };
 export const COLORES = ['#9f8fe8', '#6fc3a8', '#e8b86f', '#e88f8f', '#7fb2e8', '#c9c9c9'];
 
 export type Cuenta = {
@@ -16,8 +16,8 @@ export type Correo = {
   sent_at: string; unread: boolean; has_attachments: boolean; web_url: string | null;
 };
 
-/** Resultado de leer una cuenta: correos nuevos, dónde quedó y cuáles siguen sin leer en la ventana reciente. */
-export type Lote = { correos: Correo[]; cursor: Record<string, any>; noLeidos?: { desde: string; ids: string[] } };
+/** Resultado de leer una cuenta: correos nuevos, dónde quedó, cuáles siguen sin leer en la ventana reciente y, si el proveedor la cambió, la llave nueva. */
+export type Lote = { correos: Correo[]; cursor: Record<string, any>; noLeidos?: { desde: string; ids: string[] }; secreto?: object };
 
 export type Regla = { id: string; field: 'from' | 'subject' | 'folder' | 'account'; contains: string; project_id: string; position: number };
 

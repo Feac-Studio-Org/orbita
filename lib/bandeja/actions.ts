@@ -27,6 +27,7 @@ export async function agregarImap(f: FormData) {
   const { supabase, user } = await requireUser();
   const email = s(f, 'email').toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) volver('/bandeja/cuentas', 'Escribe un correo válido.');
+  if (/@(outlook|hotmail|live|msn)\.[a-z.]+$/.test(email)) volver('/bandeja/cuentas', 'Microsoft ya no deja entrar por IMAP con contraseña. Usa el botón Conectar Outlook.');
   const secreto: ImapSecreto = { host: s(f, 'host') || adivinarServidor(email), port: Number(s(f, 'port')) || 993, user: s(f, 'user') || email, pass: String(f.get('pass') ?? '') };
   if (!secreto.pass) volver('/bandeja/cuentas', 'Falta la contraseña de aplicación.');
   try {
@@ -139,7 +140,7 @@ export async function aplicarReglas() {
 /** App de escritorio: pase de un solo uso para conectar la cuenta en el navegador del sistema, donde ya están abiertas las cuentas. */
 export async function paseNavegador(proveedor: string, grupo: string) {
   const { supabase } = await requireUser();
-  const p = proveedor === 'google' ? 'google' : 'zoho';
+  const p = proveedor === 'google' || proveedor === 'microsoft' ? proveedor : 'zoho';
   const { data, error } = await supabase.rpc('bandeja_pase_crear', { p_proveedor: p, p_etiqueta: etiqueta(grupo) });
   if (error || !data) return { error: 'No se pudo preparar la conexión. Intenta de nuevo.' };
   return { ruta: `/api/bandeja/navegador?pase=${data as string}` };

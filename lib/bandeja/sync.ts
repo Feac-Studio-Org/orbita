@@ -1,8 +1,9 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { descifrar } from './cifrado';
+import { cifrar, descifrar } from './cifrado';
 import { gmailTraer, type GmailSecreto } from './gmail';
 import { imapTraer, type ImapSecreto } from './imap';
+import { outlookTraer, type OutlookSecreto } from './outlook';
 import { zohoTraer, type ZohoSecreto } from './zoho';
 import type { Correo, Cuenta, Lote, Regla } from './tipos';
 
@@ -25,6 +26,7 @@ async function leer(supabase: SupabaseClient, cuenta: Cuenta): Promise<Lote> {
 
 function traer(secreto: string, cuenta: Cuenta): Promise<Lote> {
   if (cuenta.provider === 'zoho') return zohoTraer(descifrar<ZohoSecreto>(secreto), cuenta.sync_cursor);
+  if (cuenta.provider === 'microsoft') return outlookTraer(descifrar<OutlookSecreto>(secreto), cuenta.sync_cursor);
   if (cuenta.provider === 'google') return gmailTraer(descifrar<GmailSecreto>(secreto), cuenta.email, cuenta.sync_cursor);
   return imapTraer(descifrar<ImapSecreto>(secreto), cuenta.sync_cursor);
 }
@@ -47,6 +49,10 @@ export async function sincronizarCuenta(supabase: SupabaseClient, userId: string
       for (let i = 0; i < ids.length; i += 200) {
         await supabase.from('mail_messages').update({ unread: true }).eq('account_id', cuenta.id).eq('unread', false).in('remote_id', ids.slice(i, i + 200));
       }
+    }
+    if (lote.secreto) {
+      const { error } = await supabase.rpc('mail_save_secret', { p_account: cuenta.id, p_secret: cifrar(lote.secreto) });
+      if (error) throw new Error('No se pudo guardar la llave nueva: ' + error.message);
     }
     await supabase.from('mail_accounts').update({ sync_cursor: lote.cursor, last_sync: new Date().toISOString(), last_error: null }).eq('id', cuenta.id);
     return { nuevos: lote.correos.length, error: null as string | null };
@@ -72,13 +78,13 @@ export type CuentaCron = Cuenta & { user_id: string; secret: string; reglas: Reg
 
 /** Revisión automática (pg_cron cada 15 min): sin sesión, todo se guarda por funciones de la base que comprueban la clave. */
 export async function sincronizarCron(supabase: SupabaseClient, clave: string, cuentas: CuentaCron[]) {
-  const guardar = (c: CuentaCron, extra: { p_correos: unknown[]; p_no_leidos: unknown; p_cursor: unknown; p_error: string | null }) =>
+  const guardar = (c: CuentaCron, extra: { p_correos: unknown[]; p_no_leidos: unknown; p_cursor: unknown; p_error: string | null; p_secret?: string | null }) =>
     supabase.rpc('bandeja_cron_guardar', { p_clave: clave, p_cuenta: c.id, ...extra });
   const r = await Promise.all(cuentas.map(async (c) => {
     try {
       const lote = await traer(c.secret, c);
       const correos = lote.correos.map((x) => ({ ...x, project_id: proyectoPorReglas(x, c, c.reglas) }));
-      const { data, error } = await guardar(c, { p_correos: correos, p_no_leidos: lote.noLeidos ?? null, p_cursor: lote.cursor, p_error: null });
+      const { data, error } = await guardar(c, { p_correos: correos, p_no_leidos: lote.noLeidos ?? null, p_cursor: lote.cursor, p_error: null, p_secret: lote.secreto ? cifrar(lote.secreto) : null });
       if (error) throw new Error('No se pudieron guardar los correos: ' + error.message);
       return { nuevos: Number(data ?? 0), error: null as string | null };
     } catch (e) {
