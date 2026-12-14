@@ -20,6 +20,10 @@ export function proyectoPorReglas(c: Pick<Correo, 'from_name' | 'from_email' | '
 async function leer(supabase: SupabaseClient, cuenta: Cuenta): Promise<Lote> {
   const { data: secreto, error } = await supabase.rpc('mail_get_secret', { p_account: cuenta.id });
   if (error || !secreto) throw new Error('No se encontró la llave de esta cuenta. Quítala y conéctala de nuevo.');
+  return traer(secreto, cuenta);
+}
+
+function traer(secreto: string, cuenta: Cuenta): Promise<Lote> {
   if (cuenta.provider === 'zoho') return zohoTraer(descifrar<ZohoSecreto>(secreto), cuenta.sync_cursor);
   if (cuenta.provider === 'google') return gmailTraer(descifrar<GmailSecreto>(secreto), cuenta.email, cuenta.sync_cursor);
   return imapTraer(descifrar<ImapSecreto>(secreto), cuenta.sync_cursor);
@@ -62,4 +66,26 @@ export async function sincronizarTodo(supabase: SupabaseClient, userId: string, 
   const toca = ((cuentas ?? []) as Cuenta[]).filter((c) => forzar || !c.last_sync || Date.now() - new Date(c.last_sync).getTime() > 60_000);
   const r = await Promise.all(toca.map((c) => sincronizarCuenta(supabase, userId, c, (reglas ?? []) as Regla[])));
   return { nuevos: r.reduce((a, x) => a + x.nuevos, 0), errores: r.map((x) => x.error).filter(Boolean) as string[] };
+}
+
+export type CuentaCron = Cuenta & { user_id: string; secret: string; reglas: Regla[] };
+
+/** Revisión automática (pg_cron cada 15 min): sin sesión, todo se guarda por funciones de la base que comprueban la clave. */
+export async function sincronizarCron(supabase: SupabaseClient, clave: string, cuentas: CuentaCron[]) {
+  const guardar = (c: CuentaCron, extra: { p_correos: unknown[]; p_no_leidos: unknown; p_cursor: unknown; p_error: string | null }) =>
+    supabase.rpc('bandeja_cron_guardar', { p_clave: clave, p_cuenta: c.id, ...extra });
+  const r = await Promise.all(cuentas.map(async (c) => {
+    try {
+      const lote = await traer(c.secret, c);
+      const correos = lote.correos.map((x) => ({ ...x, project_id: proyectoPorReglas(x, c, c.reglas) }));
+      const { data, error } = await guardar(c, { p_correos: correos, p_no_leidos: lote.noLeidos ?? null, p_cursor: lote.cursor, p_error: null });
+      if (error) throw new Error('No se pudieron guardar los correos: ' + error.message);
+      return { nuevos: Number(data ?? 0), error: null as string | null };
+    } catch (e) {
+      const msg = (e as Error).message.slice(0, 300);
+      await guardar(c, { p_correos: [], p_no_leidos: null, p_cursor: null, p_error: msg });
+      return { nuevos: 0, error: `${c.email}: ${msg}` };
+    }
+  }));
+  return { cuentas: cuentas.length, nuevos: r.reduce((a, x) => a + x.nuevos, 0), errores: r.map((x) => x.error).filter(Boolean) as string[] };
 }
