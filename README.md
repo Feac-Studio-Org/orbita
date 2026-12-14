@@ -31,7 +31,7 @@ El token de Google de cada persona queda en un esquema privado de la base y solo
 
 En Órbita → Asistente genera un token. Te da una dirección `https://<tu-dirección>/api/mcp/<token>` para pegarla en tu IA como conector MCP remoto. Si la IA permite encabezados, usa `https://<tu-dirección>/api/mcp` con `Authorization: Bearer <token>`.
 
-Herramientas: `contexto`, `mi_dia`, `listar_tareas`, `ver_tarea`, `registrar_avance`, `crear_tarea`, `anotar_gasto`. Cada una llama a una función de la base que valida el token, los permisos por espacio y lo que el usuario autorizó.
+Herramientas: `contexto`, `mi_dia`, `listar_tareas`, `ver_tarea`, `registrar_avance`, `crear_tarea`, `ver_proyecto`, `leer_documento`, `guardar_documento`, `anotar_gasto`, `ver_correos` y `buscar_correos` (solo leen la Bandeja; funciones en `supabase/bandeja-mcp.sql`). Cada una llama a una función de la base que valida el token, los permisos por espacio y lo que el usuario autorizó.
 
 ## Desarrollo
 

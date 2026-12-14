@@ -32,7 +32,7 @@ async function handle(m: Msg, token: string | null) {
       return ok({
         protocolVersion: v, capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'orbita', title: 'Órbita', version: '0.1.0' },
-        instructions: 'Órbita guarda los proyectos, tareas, horario y finanzas del usuario. Llama primero a "contexto" para conocer espacios y claves de proyecto. Responde en español. Nunca borres nada.',
+        instructions: 'Órbita guarda los proyectos, tareas, horario, finanzas y la bandeja de correo del usuario. Llama primero a "contexto" para conocer espacios y claves de proyecto. Responde en español. Nunca borres nada.',
       });
     }
     case 'ping': return ok({});
