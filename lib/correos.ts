@@ -125,10 +125,12 @@ export function enviar({ host, port, user, pass, de, para, datos }: { host: stri
   });
 }
 
-/** Proyectos de Neon cuyos correos salen por aquí: el de la variable (FEAC Fit) y G-Gesti. Son direcciones públicas. */
+/** Proyectos de Neon cuyos correos salen por aquí: el de la variable (FEAC Fit), G-Gesti y la cuenta de la suite. Son direcciones públicas. */
 const BASES_AUTH = () => [
   process.env.NEON_AUTH_BASE_URL,
   'https://ep-dark-moon-bbnaizxi.neonauth.c-15.us-east-1.aws.neon.tech/neondb/auth',
+  // La cuenta de la suite G-gesti (cuenta.feac.app): CRM, Contador y Viajes.
+  'https://ep-bitter-poetry-avl9mcvm.neonauth.c-11.us-east-1.aws.neon.tech/neondb/auth',
 ].filter(Boolean) as string[];
 
 export async function verificar(cuerpo: string, h: Headers) {
@@ -155,11 +157,14 @@ export async function verificar(cuerpo: string, h: Headers) {
   );
 }
 
+/** Proyectos de Neon cuyo nombre interno no es el que conoce la gente. */
+const NOMBRES: Record<string, string> = { 'g-gesti': 'G-gesti', 'g-gesti-plataforma': 'G-gesti' };
+
 /** Arma y envía el correo de un evento de Neon. El nombre del proyecto llega en context.project_name. */
 export async function enviarEvento(evento: { event_type: string; event_data: Record<string, string>; user: { email: string }; context?: { project_name?: string } }) {
   const { event_type: tipo, event_data: d, user, context } = evento;
   const e = process.env as Record<string, string>;
-  const app = context?.project_name || ESTUDIO.nombre;
+  const app = NOMBRES[context?.project_name ?? ''] ?? (context?.project_name || ESTUDIO.nombre);
   const clase = tipo === 'send.otp' ? d.otp_type : d.link_type;
   const minutos = d.expires_at ? Math.max(1, Math.round((new Date(d.expires_at).getTime() - Date.now()) / 60000)) : null;
   const titulo = TITULO[clase] ?? TITULO['sign-in'];
