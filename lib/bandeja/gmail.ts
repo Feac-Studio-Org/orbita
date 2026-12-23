@@ -1,6 +1,6 @@
 import 'server-only';
 import { accessToken } from '@/lib/google';
-import { DIAS_INICIALES, DIAS_LEIDO, MAX_POR_CARPETA, resumen, type Correo, type Lote } from './tipos';
+import { DIAS_INICIALES, DIAS_LEIDO, MAX_POR_CARPETA, resumen, YA_NO_ESTA, type Correo, type Lote, type Original } from './tipos';
 
 /** Gmail con el mismo cliente de Google de Órbita. Solo lectura. */
 export const GMAIL_SCOPES = ['openid', 'email', 'https://www.googleapis.com/auth/gmail.readonly'];
@@ -17,8 +17,26 @@ const CATEGORIA: [string, string][] = [['CATEGORY_PROMOTIONS', 'Promociones'], [
 
 async function get<T>(token: string, path: string): Promise<T> {
   const r = await fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
+  if (r.status === 404) throw new Error(YA_NO_ESTA);
   if (!r.ok) throw new Error(`Gmail respondió ${r.status}`);
   return (await r.json()) as T;
+}
+
+// Accesos vigentes (duran una hora) mientras el servidor siga despierto: abrir varios correos seguidos no pide uno cada vez.
+const accesos = new Map<string, { token: string; vence: number }>();
+async function acceso(s: GmailSecreto) {
+  const ya = accesos.get(s.refresh_token);
+  if (ya && ya.vence > Date.now()) return ya.token;
+  const token = await accessToken(s.refresh_token);
+  if (!token) throw new Error('Google ya no da acceso a esta cuenta. Quítala y conéctala de nuevo.');
+  accesos.set(s.refresh_token, { token, vence: Date.now() + 45 * 60_000 });
+  return token;
+}
+
+/** El correo completo, con su texto, imágenes y adjuntos. */
+export async function gmailOriginal(s: GmailSecreto, id: string): Promise<Original> {
+  const m = await get<{ raw: string }>(await acceso(s), `/messages/${encodeURIComponent(id)}?format=raw`);
+  return { fuente: Buffer.from(m.raw, 'base64url') };
 }
 
 async function ids(token: string, q: string, max: number) {

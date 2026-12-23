@@ -16,7 +16,7 @@ export default function Privacidad() {
       <ul>
         <li>Tu cuenta: correo y nombre.</li>
         <li>Lo que tú escribes en Órbita: proyectos, tareas, notas, horario, finanzas y mensajes.</li>
-        <li>Si conectas un correo (Gmail, Zoho u otro): remitente, asunto, un fragmento inicial, fecha, carpeta y si está leído o no. No guardamos los adjuntos.</li>
+        <li>Si conectas un correo (Gmail, Zoho u otro): remitente, asunto, un fragmento inicial, fecha, carpeta y si está leído o no. El correo completo y sus adjuntos se piden a tu cuenta cuando los abres y no se guardan.</li>
         <li>Si conectas Google Calendar o Google Drive: los eventos y los archivos que Órbita crea o muestra para ti.</li>
       </ul>
 

@@ -1,11 +1,12 @@
 import 'server-only';
-import { DIAS_INICIALES, DIAS_LEIDO, MAX_POR_CARPETA, resumen, type Correo, type Lote } from './tipos';
+import { isUtf8 } from 'node:buffer';
+import { DIAS_INICIALES, DIAS_LEIDO, MAX_POR_CARPETA, resumen, YA_NO_ESTA, type Correo, type Lote, type Original } from './tipos';
 
 /** Zoho Mail por su API (OAuth). Se crea el cliente en api-console.zoho.com con ZOHO_CLIENT_ID y ZOHO_CLIENT_SECRET. */
 export const ZOHO_SCOPES = ['ZohoMail.accounts.READ', 'ZohoMail.folders.READ', 'ZohoMail.messages.READ'];
 const ACCOUNTS_DEFAULT = 'https://accounts.zoho.com';
 
-export type ZohoSecreto = { refresh_token: string; accounts: string; account_id: string };
+export type ZohoSecreto = { refresh_token: string; accounts: string; account_id: string; acceso?: string; vence?: number };
 
 export function zohoConfigurado() {
   return !!(process.env.ZOHO_CLIENT_ID && process.env.ZOHO_CLIENT_SECRET);
@@ -30,14 +31,60 @@ async function token(accounts: string, body: Record<string, string>) {
     method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ client_id: process.env.ZOHO_CLIENT_ID!, client_secret: process.env.ZOHO_CLIENT_SECRET!, ...body }), cache: 'no-store',
   });
-  const t = (await r.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; error?: string };
+  const t = (await r.json().catch(() => ({}))) as { access_token?: string; refresh_token?: string; expires_in?: number; error?: string };
+  if (t.error === 'Access Denied') throw new Error('Zoho pidió esperar unos minutos antes de volver a leer esta cuenta.');
   if (!r.ok || !t.access_token) throw new Error('Zoho no dio acceso' + (t.error ? `: ${t.error}` : '.'));
   return t;
 }
 
+class ErrorZoho extends Error {
+  sinAcceso: boolean;
+  constructor(public estado: number, ruta: string, cuerpo: string) {
+    super(`Zoho respondió ${estado} en ${ruta}`);
+    this.sinAcceso = estado === 401 || /INVALID_OAUTHTOKEN/i.test(cuerpo);
+  }
+}
+
+/**
+ * Zoho solo entrega 10 accesos cada 10 minutos y cada uno dura una hora: se guarda cifrado con la llave y se reutiliza.
+ * Cuando hubo que pedir uno nuevo, `secreto` lo trae para guardarlo.
+ */
+async function conAcceso<T>(s: ZohoSecreto, usar: (acceso: string) => Promise<T>): Promise<{ r: T; acceso: string; secreto?: ZohoSecreto }> {
+  if (s.acceso && (s.vence ?? 0) > Date.now() + 60_000) {
+    try {
+      return { r: await usar(s.acceso), acceso: s.acceso };
+    } catch (e) {
+      if (!(e instanceof ErrorZoho && e.sinAcceso)) throw e;
+    }
+  }
+  const t = await token(s.accounts, { refresh_token: s.refresh_token, grant_type: 'refresh_token' });
+  const acceso = t.access_token!;
+  return { r: await usar(acceso), acceso, secreto: { ...s, acceso, vence: Date.now() + (t.expires_in ?? 3600) * 1000 } };
+}
+
+/** El original llega como texto dentro de un JSON. Si trae letras sin codificar, se recuperan sus bytes para leerlas con su propio juego de caracteres. */
+function bytes(t: string) {
+  if (!/[^\x00-\xff]/.test(t)) {
+    const b = Buffer.from(t, 'latin1');
+    if (!/charset="?utf-?8/i.test(t) || isUtf8(b)) return b;
+  }
+  return Buffer.from(t, 'utf8');
+}
+
+/** El correo completo, con su texto, imágenes y adjuntos. */
+export async function zohoOriginal(s: ZohoSecreto, id: string): Promise<Original> {
+  try {
+    const { r, secreto } = await conAcceso(s, (acc) => api<{ content?: string }>(s.accounts, acc, `/accounts/${s.account_id}/messages/${encodeURIComponent(id)}/originalmessage`));
+    if (!r?.content) throw new Error(YA_NO_ESTA);
+    return { fuente: bytes(r.content), secreto };
+  } catch (e) {
+    throw e instanceof ErrorZoho && !e.sinAcceso && (e.estado === 404 || e.estado === 400) ? new Error(YA_NO_ESTA) : e;
+  }
+}
+
 async function api<T>(accounts: string, access: string, path: string): Promise<T> {
   const r = await fetch(`${apiMail(accounts)}/api${path}`, { headers: { Authorization: `Zoho-oauthtoken ${access}` }, cache: 'no-store' });
-  if (!r.ok) throw new Error(`Zoho respondió ${r.status} en ${path.split('?')[0]}`);
+  if (!r.ok) throw new ErrorZoho(r.status, path.split('?')[0], await r.text().catch(() => ''));
   return ((await r.json()) as { data: T }).data;
 }
 
@@ -63,10 +110,9 @@ const NOMBRE: Record<string, string> = { Inbox: 'Bandeja principal' };
 
 /** Correos nuevos de todas las carpetas que reciben (no Enviados, Borradores, Papelera ni Spam). */
 export async function zohoTraer(s: ZohoSecreto, cursor: Record<string, any>): Promise<Lote> {
-  const { access_token } = await token(s.accounts, { refresh_token: s.refresh_token, grant_type: 'refresh_token' });
-  const acc = access_token!;
   const base = `/accounts/${s.account_id}`;
-  const carpetas = (await api<ZFolder[]>(s.accounts, acc, `${base}/folders`)).filter((f) => !OMITIR.has(f.folderType ?? '')).slice(0, 15);
+  const { r: todas, acceso: acc, secreto } = await conAcceso(s, (a) => api<ZFolder[]>(s.accounts, a, `${base}/folders`));
+  const carpetas = todas.filter((f) => !OMITIR.has(f.folderType ?? '')).slice(0, 15);
   const inicio = Date.now() - DIAS_INICIALES * 864e5;
   const desdeLeido = Date.now() - DIAS_LEIDO * 864e5;
   const correos: Correo[] = [];
@@ -92,5 +138,5 @@ export async function zohoTraer(s: ZohoSecreto, cursor: Record<string, any>): Pr
     }
     nuevo[f.folderId] = tope;
   }
-  return { correos, cursor: nuevo, noLeidos: { desde: new Date(desdeLeido).toISOString(), ids: noLeidos } };
+  return { correos, cursor: nuevo, noLeidos: { desde: new Date(desdeLeido).toISOString(), ids: noLeidos }, secreto };
 }

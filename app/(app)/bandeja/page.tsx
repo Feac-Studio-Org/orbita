@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { getContext } from '@/lib/data';
 import { ViewHead } from '@/components/bits';
 import { BandejaSync } from '@/components/bandeja-sync';
+import { CorreoCuerpo } from '@/components/correo-cuerpo';
 import { asignarProyecto, tareaDesdeCorreo } from '@/lib/bandeja/actions';
 import { ETIQUETAS, PROVEEDOR, type Cuenta } from '@/lib/bandeja/tipos';
 import { MES } from '@/lib/format';
@@ -87,6 +88,75 @@ export default async function Bandeja({ searchParams }: { searchParams: Promise<
   };
   const aqui = href({});
   const filtrosActivos = !!(sp.proyecto || texto || sp.noleidos || sp.adjuntos || sp.desde || sp.hasta);
+  // Un correo abierto ocupa toda la página; la lista vuelve igual, con sus filtros.
+  if (sel) {
+    const c = porId.get(sel.account_id);
+    const p = sel.project_id ? proyecto.get(sel.project_id) : undefined;
+    const pos = correos.findIndex((m) => m.id === sel.id);
+    const abrir = (m: Fila) => `${aqui}${aqui.includes('?') ? '&' : '?'}c=${m.id}`;
+    const anterior = pos > 0 ? correos[pos - 1] : undefined, siguiente = pos >= 0 ? correos[pos + 1] : undefined;
+    const enSuPagina = `Abrir en ${c && c.provider !== 'imap' ? PROVEEDOR[c.provider] : 'su página'}`;
+    return (
+      <>
+        <div className="view-head">
+          <div>
+            <div className="label">Bandeja · {c?.name || c?.email} · {sel.folder}</div>
+            <h1 className="bj-titulo">{sel.subject || '(sin asunto)'}</h1>
+          </div>
+          <nav className="inline" aria-label="Moverse entre correos">
+            <Link className="pill mini" href={aqui}>Volver a la lista</Link>
+            {anterior && <Link className="pill mini" href={abrir(anterior)}>Anterior</Link>}
+            {siguiente && <Link className="pill mini" href={abrir(siguiente)}>Siguiente</Link>}
+          </nav>
+        </div>
+        {sp.ok && <p className="ok-msg" role="status">{sp.ok}</p>}
+        {sp.error && <p className="err" role="alert">{sp.error}</p>}
+        <div className="issue" key={sel.id}>
+          <article className="panel bj-correo" aria-label="Correo">
+            <header className="bj-remite">
+              <span><b>{sel.from_name || sel.from_email}</b>{sel.from_name && <span className="muted"> &lt;{sel.from_email}&gt;</span>}</span>
+              <time className="muted" dateTime={sel.sent_at}>{fechaLarga(sel.sent_at)}</time>
+            </header>
+            <CorreoCuerpo id={sel.id} asunto={sel.subject} inicio={sel.snippet} />
+          </article>
+          <aside className="bj-lado">
+            <section className="panel">
+              {sel.web_url
+                ? <><a className="pill solid" href={sel.web_url} target="_blank" rel="noopener noreferrer">{enSuPagina}</a><p className="note">Órbita solo lee: para responder, ábrelo en su página.</p></>
+                : <p className="note">Órbita solo lee: para responder, abre el correo en su programa o página.</p>}
+            </section>
+            <section className="panel">
+              <div className="panel-head"><h2>Proyecto</h2>{p && !sel.project_manual && <span className="tag v">por regla</span>}</div>
+              <form className="form" action={asignarProyecto}>
+                <input type="hidden" name="id" value={sel.id} />
+                <input type="hidden" name="from" value={abrir(sel)} />
+                <select className="inp sm" name="project" defaultValue={sel.project_id ?? ''} aria-label="Proyecto del correo">
+                  <option value="">Sin proyecto</option>
+                  {projects.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                </select>
+                <button className="pill mini" type="submit">Asignar</button>
+              </form>
+            </section>
+            {projects.length > 0 && (
+              <section className="panel">
+                <div className="panel-head"><h2>Crear tarea con este correo</h2></div>
+                <form className="form" action={tareaDesdeCorreo}>
+                  <input type="hidden" name="id" value={sel.id} />
+                  <input type="hidden" name="from" value={abrir(sel)} />
+                  <input className="inp" name="title" defaultValue={sel.subject} maxLength={300} aria-label="Título de la tarea" />
+                  <select className="inp sm" name="project" defaultValue={sel.project_id ?? projects[0].id} aria-label="Proyecto de la tarea">
+                    {projects.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                  </select>
+                  <button className="pill mini" type="submit">Crear tarea</button>
+                </form>
+              </section>
+            )}
+          </aside>
+        </div>
+      </>
+    );
+  }
+
   const ultima = cuentas.map((c) => c.last_sync).filter(Boolean).sort().at(-1) ?? null;
   const conError = cuentas.filter((c) => c.last_error);
 
@@ -148,56 +218,6 @@ export default async function Bandeja({ searchParams }: { searchParams: Promise<
         </div>
       </form>
 
-      {sel && (() => {
-        const c = porId.get(sel.account_id);
-        const p = sel.project_id ? proyecto.get(sel.project_id) : undefined;
-        return (
-          <section className="panel bj-detalle" aria-label="Correo seleccionado">
-            <div className="panel-head">
-              <h2>{sel.subject || '(sin asunto)'}</h2>
-              <Link className="link" href={aqui}>Cerrar</Link>
-            </div>
-            <div className="bj-meta">
-              <span><b>{sel.from_name || sel.from_email}</b>{sel.from_name && <span className="muted"> &lt;{sel.from_email}&gt;</span>}</span>
-              <span className="muted">{fechaLarga(sel.sent_at)}</span>
-              <span className="inline">
-                {c && <span className="tag"><i className="dot" style={{ background: c.color }} />{c.name || c.email}</span>}
-                <span className="tag">{sel.folder}</span>
-                {sel.has_attachments && <span className="tag">Con adjuntos</span>}
-                {p && <span className="tag v">{p.name}{sel.project_manual ? '' : ' · por regla'}</span>}
-              </span>
-            </div>
-            {sel.snippet && <p className="bj-texto">{sel.snippet}{sel.snippet.length >= 280 ? '…' : ''}</p>}
-            <div className="bj-acciones">
-              {sel.web_url
-                ? <a className="pill solid mini" href={sel.web_url} target="_blank" rel="noopener noreferrer">Abrir en {c ? PROVEEDOR[c.provider] : 'el correo'}</a>
-                : <span className="note">Esta cuenta es IMAP: abre el correo en su programa o página.</span>}
-              <form className="inline" action={asignarProyecto}>
-                <input type="hidden" name="id" value={sel.id} />
-                <input type="hidden" name="from" value={`${aqui}${aqui.includes('?') ? '&' : '?'}c=${sel.id}`} />
-                <select className="inp sm" name="project" defaultValue={sel.project_id ?? ''} aria-label="Proyecto del correo">
-                  <option value="">Sin proyecto</option>
-                  {projects.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                </select>
-                <button className="pill mini" type="submit">Asignar</button>
-              </form>
-            </div>
-            {projects.length > 0 && (
-              <form className="bj-tarea" action={tareaDesdeCorreo}>
-                <input type="hidden" name="id" value={sel.id} />
-                <input type="hidden" name="from" value={`${aqui}${aqui.includes('?') ? '&' : '?'}c=${sel.id}`} />
-                <span className="label">Crear tarea con este correo</span>
-                <input className="inp" name="title" defaultValue={sel.subject} maxLength={300} aria-label="Título de la tarea" />
-                <select className="inp sm" name="project" defaultValue={sel.project_id ?? projects[0].id} aria-label="Proyecto de la tarea">
-                  {projects.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                </select>
-                <button className="pill mini" type="submit">Crear tarea</button>
-              </form>
-            )}
-          </section>
-        );
-      })()}
-
       <section className="panel bj-lista">
         <div className="panel-head">
           <h2>{cuenta ? (cuenta.name || cuenta.email) : grupo === 'todos' ? 'Todos los correos' : ETIQUETAS.find(([k]) => k === grupo)?.[1]}{sp.carpeta && cuenta ? ` · ${sp.carpeta}` : ''}</h2>
@@ -209,7 +229,7 @@ export default async function Bandeja({ searchParams }: { searchParams: Promise<
               const c = porId.get(m.account_id);
               const p = m.project_id ? proyecto.get(m.project_id) : undefined;
               return (
-                <Link key={m.id} href={`${aqui}${aqui.includes('?') ? '&' : '?'}c=${m.id}`} className={'bj-fila' + (m.unread ? ' nuevo' : '') + (m.id === sel?.id ? ' sel' : '')} aria-current={m.id === sel?.id ? 'true' : undefined}>
+                <Link key={m.id} href={`${aqui}${aqui.includes('?') ? '&' : '?'}c=${m.id}`} className={'bj-fila' + (m.unread ? ' nuevo' : '')}>
                   <i className="dot" style={{ background: c?.color }} title={c?.email} />
                   <span className="bj-de">{m.from_name || m.from_email}</span>
                   <span className="bj-asunto"><b>{m.subject || '(sin asunto)'}</b><span className="muted"> {m.snippet}</span></span>

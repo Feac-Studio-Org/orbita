@@ -1,5 +1,5 @@
 import 'server-only';
-import { DIAS_INICIALES, DIAS_LEIDO, MAX_POR_CARPETA, resumen, type Correo, type Lote } from './tipos';
+import { DIAS_INICIALES, DIAS_LEIDO, MAX_POR_CARPETA, resumen, YA_NO_ESTA, type Correo, type Lote, type Original } from './tipos';
 
 /**
  * Outlook, Hotmail y Microsoft 365 por Microsoft Graph (OAuth). Solo lectura.
@@ -57,6 +57,15 @@ export async function outlookConectar(code: string, redirectUri: string) {
   await get(t.access_token!, '/mailFolders/inbox?$select=id'); // que de verdad tenga buzón
   const secreto: OutlookSecreto = { refresh_token: t.refresh_token };
   return { email, nombre: yo.displayName ?? '', secreto };
+}
+
+/** El correo completo, con su texto, imágenes y adjuntos. */
+export async function outlookOriginal(s: OutlookSecreto, id: string): Promise<Original> {
+  const t = await token({ refresh_token: s.refresh_token, grant_type: 'refresh_token' });
+  const r = await fetch(`${GRAPH}/messages/${encodeURIComponent(id)}/$value`, { headers: { Authorization: `Bearer ${t.access_token}` }, cache: 'no-store' });
+  if (r.status === 404) throw new Error(YA_NO_ESTA);
+  if (!r.ok) throw new Error(`Outlook respondió ${r.status}`);
+  return { fuente: Buffer.from(await r.arrayBuffer()), secreto: t.refresh_token && t.refresh_token !== s.refresh_token ? { refresh_token: t.refresh_token } : undefined };
 }
 
 type OMsg = {

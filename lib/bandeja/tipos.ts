@@ -19,6 +19,18 @@ export type Correo = {
 /** Resultado de leer una cuenta: correos nuevos, dónde quedó, cuáles siguen sin leer en la ventana reciente y, si el proveedor la cambió, la llave nueva. */
 export type Lote = { correos: Correo[]; cursor: Record<string, any>; noLeidos?: { desde: string; ids: string[] }; secreto?: object };
 
+/** Un correo tal como lo entrega su cuenta (MIME) y, si el proveedor la cambió, la llave nueva. */
+export type Original = { fuente: Buffer; secreto?: object };
+
+/** El correo completo, listo para mostrar. `html` ya viene limpio; si es null, el correo es solo texto. */
+export type Contenido = {
+  html: string | null; texto: string; para: string; cc: string; responder: string;
+  adjuntos: { n: number; nombre: string; tamano: number }[];
+};
+
+/** El correo ya no está donde se encontró. */
+export const YA_NO_ESTA = 'Este correo ya no está en la cuenta: lo borraron o lo movieron de carpeta.';
+
 export type Regla = { id: string; field: 'from' | 'subject' | 'folder' | 'account'; contains: string; project_id: string; position: number };
 
 /** Primeros días que se traen al conectar una cuenta, y cuántos correos como máximo por carpeta. */

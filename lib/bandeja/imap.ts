@@ -1,7 +1,7 @@
 import 'server-only';
 import { ImapFlow, type MessageStructureObject } from 'imapflow';
 import { simpleParser } from 'mailparser';
-import { DIAS_INICIALES, DIAS_LEIDO, MAX_POR_CARPETA, resumen, type Correo, type Lote } from './tipos';
+import { DIAS_INICIALES, DIAS_LEIDO, MAX_POR_CARPETA, resumen, YA_NO_ESTA, type Correo, type Lote, type Original } from './tipos';
 
 /** Cualquier otra cuenta (la de la universidad, Yahoo, iCloud…) por IMAP, con contraseña de aplicación. Solo lectura. */
 export type ImapSecreto = { host: string; port: number; user: string; pass: string };
@@ -40,6 +40,37 @@ export async function imapProbar(s: ImapSecreto) {
   await c.logout().catch(() => {});
 }
 
+async function entrar(s: ImapSecreto) {
+  const c = cliente(s);
+  try {
+    await c.connect();
+    return c;
+  } catch (e) {
+    c.close();
+    throw new Error((e as { authenticationFailed?: boolean }).authenticationFailed ? 'El servidor rechazó la contraseña. Quita la cuenta y conéctala con una contraseña de aplicación nueva.' : `No se pudo conectar a ${s.host}.`);
+  }
+}
+
+/** El correo completo, con su texto, imágenes y adjuntos. No lo marca como leído. */
+export async function imapOriginal(s: ImapSecreto, remoto: string): Promise<Original> {
+  const [, buzon, version, uid] = remoto.match(/^(.*):(\d+):(\d+)$/) ?? [];
+  if (!uid) throw new Error(YA_NO_ESTA);
+  const c = await entrar(s);
+  try {
+    const lock = await c.getMailboxLock(buzon, { readOnly: true });
+    try {
+      if (!c.mailbox || String(c.mailbox.uidValidity) !== version) throw new Error(YA_NO_ESTA);
+      const m = await c.fetchOne(uid, { source: true }, { uid: true });
+      if (!m || !m.source) throw new Error(YA_NO_ESTA);
+      return { fuente: m.source };
+    } finally {
+      lock.release();
+    }
+  } finally {
+    await c.logout().catch(() => {});
+  }
+}
+
 /** Correos más grandes que esto (por lo general, con adjuntos pesados) se guardan sin el inicio del texto. */
 const TAMANO_TEXTO = 400_000;
 
@@ -52,13 +83,7 @@ function conAdjuntos(b?: MessageStructureObject): boolean {
 }
 
 export async function imapTraer(s: ImapSecreto, cursor: Record<string, any>): Promise<Lote> {
-  const c = cliente(s);
-  try {
-    await c.connect();
-  } catch (e) {
-    c.close();
-    throw new Error((e as { authenticationFailed?: boolean }).authenticationFailed ? 'El servidor rechazó la contraseña. Quita la cuenta y conéctala con una contraseña de aplicación nueva.' : `No se pudo conectar a ${s.host}.`);
-  }
+  const c = await entrar(s);
   const correos: Correo[] = [];
   const nuevo: Record<string, { v: string; u: number }> = {};
   const noLeidos: string[] = [];
