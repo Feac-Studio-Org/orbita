@@ -566,7 +566,7 @@ details.add[open] > summary { margin-bottom: 12px; }
 .cc.on { background: var(--violet); border-color: var(--violet); }
 .cc.hang { background: var(--bad); border-color: var(--bad); color: #fff; width: 64px; border-radius: 26px; }
 .cc:disabled { opacity: .35; }
-.call-ended { display: grid; place-items: center; gap: 14px; min-height: 50vh; text-align: center; }
+.call-ended { display: grid; place-items: center; align-content: center; gap: 14px; min-height: 50vh; text-align: center; }
 @media (max-width: 760px) {
   .tiles.n2, .tiles.n3, .tiles.n4, .tiles.n5, .tiles.n6 { grid-template-columns: minmax(0, 1fr); }
   .tile { aspect-ratio: 4 / 3; }

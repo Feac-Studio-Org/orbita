@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/client';
 
@@ -35,7 +35,12 @@ const CamOff = () => <I d={<><path d="M16 16v.5A1.5 1.5 0 0 1 14.5 18H5.5A2.5 2.
 const Screen = () => <I d={<><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4M12 13V7M9 10l3-3 3 3" /></>} />;
 const Hang = () => <I d={<path d="M3 15.5c5-4.7 13-4.7 18 0l-2.3 2.3-3.4-1.6v-2.6a10 10 0 0 0-6.6 0v2.6l-3.4 1.6Z" />} />;
 
+// La app de Linux usa el motor web del sistema, que no trae llamadas: ahí se sigue en el navegador.
+const hayLlamadas = () => typeof RTCPeerConnection !== 'undefined';
+const nunca = () => () => {};
+
 export function CallRoom({ callId, title, me, ice, backHref, active }: { callId: string; title: string; me: { id: string; name: string; avatar: string | null }; ice: RTCIceServer[]; backHref: string; active: boolean }) {
+  const puede = useSyncExternalStore(nunca, hayLlamadas, () => true);
   const supabase = useRef(createClient()).current;
   const myId = useRef(me.id + ':' + Math.random().toString(36).slice(2, 8)).current;
   const [joined, setJoined] = useState(false);
@@ -56,6 +61,7 @@ export function CallRoom({ callId, title, me, ice, backHref, active }: { callId:
 
   // Vista previa antes de entrar.
   useEffect(() => {
+    if (!hayLlamadas()) return; // sin encender la cámara para nada
     let stop = false;
     (async () => {
       let s: MediaStream | null = null;
@@ -186,6 +192,13 @@ export function CallRoom({ callId, title, me, ice, backHref, active }: { callId:
   const clock = `${Math.floor(secs / 3600) ? Math.floor(secs / 3600) + ':' : ''}${String(Math.floor(secs / 60) % 60).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
 
   if (!active) return <div className="call-ended"><b>Esta llamada ya terminó.</b><a className="pill" href={backHref}>Volver a mensajes</a></div>;
+  if (!puede) return (
+    <div className="call-ended">
+      <div><b>{title}</b><p className="note">Aquí las llamadas se hacen en tu navegador. Si te pide entrar, usa tu misma cuenta.</p></div>
+      <button className="pill solid" type="button" onClick={() => window.open(window.location.href, '_blank')}>Abrir en el navegador</button>
+      <a className="link" href={backHref}>Volver a mensajes</a>
+    </div>
+  );
 
   return (
     <div className="call">
