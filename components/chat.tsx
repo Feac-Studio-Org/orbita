@@ -16,7 +16,8 @@ function dayLabel(iso: string) {
   if (k === yest) return 'Ayer';
   return new Date(iso).toLocaleDateString('es-CO', { timeZone: TZ, weekday: 'long', day: 'numeric', month: 'long' });
 }
-const time = (iso: string) => new Date(iso).toLocaleTimeString('es-CO', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
+// Cada motor pone un espacio distinto en «p. m.»: se unifica para que el servidor y el navegador escriban lo mismo.
+const time = (iso: string) => new Date(iso).toLocaleTimeString('es-CO', { timeZone: TZ, hour: 'numeric', minute: '2-digit' }).replace(/\s/g, ' ');
 
 export function ChatRoom({ channelId, channelName, initial, people, me }: { channelId: string; channelName: string; initial: Msg[]; people: Person[]; me: string }) {
   const [msgs, setMsgs] = useState(initial);
