@@ -1,9 +1,10 @@
 # Órbita (web)
 
-Plataforma de FEAC Estudio: proyectos (tablero, backlog, épicas, documentos), calendario con Google Calendar, finanzas por espacio, mensajes, bases de datos propias y un asistente que cualquier IA conecta por MCP.
+Plataforma de FEAC Estudio: proyectos en carpetas (tablero, backlog, épicas, documentos), calendario con Google Calendar, finanzas por espacio, mensajes, bases de datos propias y un asistente que cualquier IA conecta por MCP.
 
 - Next.js 16 (App Router, server-first) y Supabase (proyecto `sobyskqtcbqwkdeoljve`, organización Feact Studio).
 - Las reglas de acceso viven en la base (RLS): cada persona ve solo sus espacios y los proyectos donde participa.
+- Cada espacio puede tener carpetas de proyectos (un solo nivel, tabla `project_folders`, SQL en `supabase/carpetas.sql`). Dueños y socios las crean y cambian el orden arrastrando, con Alt + flechas o de la A a la Z; ese orden es del espacio y todos ven el mismo. Lógica en `lib/orden.ts`, arrastre en `components/usar-carpetas.tsx` (eventos de puntero, para que sirva con el dedo y en la app de computador).
 - La app móvil está en el repositorio `orbita-movil`.
 
 ## Publicar en Vercel

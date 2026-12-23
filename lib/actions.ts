@@ -326,7 +326,7 @@ export async function createProject(f: FormData) {
   if (!/^[A-Z]{2,6}$/.test(key)) back(`/nuevo/proyecto?espacio=${space}`, 'La clave debe tener de 2 a 6 letras, sin tildes ni números.');
   const colors = ['#c77dff', '#4cc38a', '#cfaf6e', '#5fc9c0', '#ec6f86', '#7c6cf0', '#e0915a'];
   const { count } = await supabase.from('projects').select('id', { count: 'exact', head: true }).eq('space_id', space);
-  const { error } = await supabase.from('projects').insert({ space_id: space, key, name, description: s(f, 'description'), color: colors[(count ?? 0) % colors.length], position: (count ?? 0) + 1,
+  const { error } = await supabase.from('projects').insert({ space_id: space, key, name, description: s(f, 'description'), color: colors[(count ?? 0) % colors.length], position: (count ?? 0) + 1, folder_id: opt(f, 'folder'),
     features: { sprints: f.get('sprints') === 'on', epics: f.get('epics') === 'on', docs: f.get('docs') === 'on' } });
   if (error) back(`/nuevo/proyecto?espacio=${space}`, error.message.includes('duplicate') ? `Ya existe un proyecto con la clave ${key}.` : 'No se pudo crear: ' + error.message);
   revalidatePath('/', 'layout');

@@ -2,10 +2,11 @@
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import type { Carpeta } from '@/lib/orden';
+import { ArbolProyectos, type NavProject } from './arbol-proyectos';
 import { Icon, type IconName } from './icons';
 
-type NavProject = { key: string; name: string; color: string; logo?: string | null };
-type NavSpace = { id: string; name: string; kind: string; roleLabel: string; isOwner: boolean; portfolio: boolean; members: boolean; projects: NavProject[] };
+type NavSpace = { id: string; name: string; kind: string; roleLabel: string; isOwner: boolean; portfolio: boolean; members: boolean; puedeOrdenar: boolean; folders: Carpeta[]; projects: NavProject[] };
 type Props = {
   name: string; initial: string; avatarUrl?: string | null; spaces: NavSpace[];
   modules: { tasks: boolean; habits: boolean; projects: boolean; notes: boolean; goals: boolean; review: boolean; messages: boolean; finance: boolean; assistant: boolean; calendar: boolean; bases: boolean; mail?: boolean };
@@ -17,7 +18,8 @@ export function Sidebar({ name, initial, avatarUrl, spaces, modules, unread, cou
   const path = usePathname();
   const search = useSearchParams();
   const [open, setOpen] = useState(false);
-  const [closed, setClosed] = useState<Record<string, boolean>>({});
+  const [closed, setClosed] = useState<Record<string, boolean>>({}); // espacios y carpetas contraídos
+  const [menus, setMenus] = useState<Record<string, HTMLElement | null>>({}); // lugar del botón de opciones de cada espacio
 
   useEffect(() => {
     try { setClosed(JSON.parse(localStorage.getItem('orbita-nav') || '{}')); } catch {}
@@ -48,11 +50,11 @@ export function Sidebar({ name, initial, avatarUrl, spaces, modules, unread, cou
     try { localStorage.setItem('orbita-nav', JSON.stringify(next)); } catch {}
   }
 
-  const item = (href: string, label: string, ico: IconName | { color: string; logo?: string | null }, extra?: React.ReactNode, active?: boolean) => {
+  const item = (href: string, label: string, ico: IconName, extra?: React.ReactNode, active?: boolean) => {
     const on = active ?? (href === '/' ? path === '/' : path === href || path.startsWith(href + '/'));
     return (
       <Link key={href + label} href={href} className="nav-item" aria-current={on ? 'page' : undefined}>
-        {typeof ico === 'string' ? <Icon name={ico} /> : ico.logo ? <img className="nav-logo" src={ico.logo} alt="" /> : <span className="dot" style={{ background: ico.color }} />}
+        <Icon name={ico} />
         <span className="nl">{label}</span>
         {extra}
       </Link>
@@ -94,6 +96,7 @@ export function Sidebar({ name, initial, avatarUrl, spaces, modules, unread, cou
               <Icon name="chev" size={12} className="" />
               <span className="label" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.name}</span>
               <span className="role">{s.roleLabel}</span>
+              {s.kind !== 'habits' && s.puedeOrdenar && <span className="mas-lugar" ref={(el) => { if (el && menus[s.id] !== el) setMenus((m) => ({ ...m, [s.id]: el })); }} />}
             </summary>
             {s.kind === 'personal' && (
               <>
@@ -109,7 +112,7 @@ export function Sidebar({ name, initial, avatarUrl, spaces, modules, unread, cou
               </>
             )}
             {s.portfolio && item(`/portafolio/${s.id}`, 'Portafolio', 'chart')}
-            {s.projects.map((p) => item(`/p/${p.key}`, p.name, { color: p.color, logo: p.logo }, <span className="key">{p.key}</span>))}
+            {s.kind !== 'habits' && <ArbolProyectos espacio={s} path={path} cerradas={closed} alternar={toggleSpace} mostrar={() => { if (!isOpen) toggleSpace(s.id, true); }} menu={menus[s.id] ?? null} />}
             {s.kind === 'team' && s.members && item(`/miembros/${s.id}`, 'Miembros y roles', 'people')}
             {s.isOwner && s.kind !== 'habits' && modules.projects && item(`/nuevo/proyecto?espacio=${s.id}`, 'Nuevo proyecto', 'plus', null, false)}
           </details>

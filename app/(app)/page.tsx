@@ -130,7 +130,7 @@ export default async function Home() {
       )}
 
       {modules.projects && <section className="panel">
-        <div className="panel-head"><h2>Proyectos</h2><span className="label">{spaces.filter((s) => s.projects.length).map((s) => s.name).join(' · ')}</span></div>
+        <div className="panel-head"><h2>Proyectos</h2><span className="label" style={{ marginRight: 'auto' }}>{spaces.filter((s) => s.projects.length).map((s) => s.name).join(' · ')}</span><Link className="link" href="/proyectos">Organizar</Link></div>
         {projects.length ? (
           <div className="projects">
             {projects.map((p) => {
