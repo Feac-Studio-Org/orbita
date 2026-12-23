@@ -12,7 +12,7 @@
     "notes": "Finanzas: ingresos, resumen del mes, gráfica de los últimos 6 meses y metas de ahorro."
   },
   "escritorio": {
-    "version": "3.0.0",
-    "notes": "Órbita para computador hecha de nuevo: pesa y consume menos. En Linux, las llamadas se abren en tu navegador."
+    "version": "3.0.1",
+    "notes": "En Linux, Órbita se desplaza con más fluidez en portátiles con dos tarjetas gráficas."
   }
 }
