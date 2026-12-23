@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-const PUBLIC = ['/login', '/auth', '/api/mcp', '/api/google/callback', '/api/bandeja/vuelta', '/api/bandeja/navegador', '/descargas', '/descargar', '/.well-known', '/api/oauth', '/api/ice', '/bienvenida', '/sw.js', '/api/correos', '/api/bandeja/cron', '/privacidad', '/terminos'];
+const PUBLIC = ['/login', '/auth', '/api/mcp', '/api/google/callback', '/api/bandeja/vuelta', '/api/bandeja/navegador', '/descargas', '/descargar', '/.well-known', '/api/oauth', '/api/ice', '/bienvenida', '/sw.js', '/api/correos', '/api/bandeja/cron', '/api/bandeja/correo', '/api/bandeja/revisar', '/privacidad', '/terminos'];
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });

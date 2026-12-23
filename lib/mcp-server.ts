@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { TOOLS } from './mcp-tools';
 import { CORS } from './oauth';
+import { correoParaAsistente } from '@/lib/bandeja/contenido';
 import { origenPublico } from '@/lib/origen';
 
 // Servidor MCP por HTTP (transporte "Streamable HTTP", sin estado y con respuestas JSON).
@@ -20,6 +21,9 @@ async function rpc(fn: string, args: Record<string, unknown>) {
   if (!r.ok) throw new Error(body?.message ?? `Error ${r.status}`);
   return body;
 }
+
+// Herramientas cuya respuesta se termina en este servidor: la base dice dónde está el dato y aquí se trae.
+const COMPLETAR: Record<string, (d: any) => Promise<Record<string, unknown>>> = { leer_correo: correoParaAsistente };
 
 class Unauthorized extends Error {}
 
@@ -42,7 +46,8 @@ async function handle(m: Msg, token: string | null) {
       if (!tool) return err(-32602, 'Herramienta desconocida: ' + m.params?.name);
       if (!token) return ok({ isError: true, content: [{ type: 'text', text: 'Falta el token de Órbita. Genera uno en Órbita → Asistente.' }] });
       try {
-        const data = await rpc(tool.rpc, { p_token: token, ...tool.args(m.params?.arguments ?? {}) });
+        const base = await rpc(tool.rpc, { p_token: token, ...tool.args(m.params?.arguments ?? {}) });
+        const data = COMPLETAR[tool.name] ? await COMPLETAR[tool.name](base) : base;
         return ok({ content: [{ type: 'text', text: JSON.stringify(data, null, 2) }], structuredContent: Array.isArray(data) ? { items: data } : data });
       } catch (e) {
         if ((e as Error).message.includes('token no válido')) throw new Unauthorized();

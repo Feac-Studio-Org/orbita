@@ -13,14 +13,15 @@ import type { Contenido, Original, Proveedor } from './tipos';
  * El correo completo se pide a su cuenta cuando la persona lo abre y no se guarda en Órbita:
  * en la base solo queda lo que hace falta para la lista (ver `Correo`).
  */
+const PEDIR: Record<Proveedor, (s: any, remoto: string) => Promise<Original>> = { zoho: zohoOriginal, google: gmailOriginal, microsoft: outlookOriginal, imap: imapOriginal };
+
 async function original(supabase: SupabaseClient, userId: string, id: string): Promise<Buffer> {
   const { data: m } = await supabase.from('mail_messages').select('remote_id, account_id, mail_accounts!inner (provider)').eq('id', id).eq('user_id', userId).maybeSingle();
   if (!m) throw new Error('Ese correo no está en tu bandeja.');
   const { data: llave } = await supabase.rpc('mail_get_secret', { p_account: m.account_id });
   if (!llave) throw new Error('No se encontró la llave de esta cuenta. Quítala y conéctala de nuevo.');
   const proveedor = (m.mail_accounts as unknown as { provider: Proveedor }).provider;
-  const pedir: Record<Proveedor, (s: any, remoto: string) => Promise<Original>> = { zoho: zohoOriginal, google: gmailOriginal, microsoft: outlookOriginal, imap: imapOriginal };
-  const r = await pedir[proveedor](descifrar(llave), m.remote_id);
+  const r = await PEDIR[proveedor](descifrar(llave), m.remote_id);
   if (r.secreto) await supabase.rpc('mail_save_secret', { p_account: m.account_id, p_secret: cifrar(r.secreto) });
   return r.fuente;
 }
@@ -68,6 +69,35 @@ export async function leerAdjunto(supabase: SupabaseClient, userId: string, id: 
 
 /** «Alto de la pantalla» no tiene sentido en un marco que toma el alto del propio correo. */
 const sinAltoDePantalla = (css: string) => css.replace(/(height\s*:\s*)100[dsl]?vh/gi, '$1auto');
+
+/** Lo que devuelve la base para el asistente: dónde está el correo y la llave cifrada de su cuenta. Nunca sale de aquí. */
+type Fuente = { proveedor: Proveedor; remoto: string; llave: string; correo: Record<string, unknown> };
+const MAX_TEXTO = 30_000;
+
+/** El correo completo como texto, para la IA conectada. Los adjuntos solo se nombran. */
+export async function correoParaAsistente(f: Fuente) {
+  const { fuente } = await PEDIR[f.proveedor](descifrar(f.llave), f.remoto);
+  const p = await abrir(fuente);
+  const texto = (typeof p.html === 'string' ? aTexto(p.html) : '') || (p.text ?? '').trim();
+  const { resumen: _, ...correo } = f.correo;
+  return {
+    ...correo, para: personas(p.to), con_copia: personas(p.cc) || null, archivos: p.attachments.map(nombreDe),
+    texto: texto.slice(0, MAX_TEXTO), cortado: texto.length > MAX_TEXTO,
+  };
+}
+
+/** HTML a texto con renglones y las direcciones de los enlaces. */
+function aTexto(html: string) {
+  const simple = sanitize(html, {
+    allowedTags: ['a', 'br', 'p', 'div', 'tr', 'li', 'h1', 'h2', 'h3', 'h4', 'td'], allowedAttributes: { a: ['href'] }, allowedSchemes: ['http', 'https', 'mailto'],
+    nonTextTags: ['script', 'style', 'noscript', 'title', 'textarea', 'select', 'option', 'xml', 'svg'],
+  });
+  return simple.replace(/\s+/g, ' ')
+    .replace(/<a href="([^"]*)">(.*?)<\/a>/g, (_, u: string, t: string) => { const v = t.replace(/<[^>]+>/g, '').trim(); return !v || v === u ? v || '' : `${v} (${u})`; })
+    .replace(/<li[^>]*>/g, '\n- ').replace(/<br\s*\/?>|<\/(p|div|tr|li|h\d)>/g, '\n').replace(/<\/td>/g, ' ').replace(/<[^>]+>/g, '')
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&')
+    .replace(/[\u200b-\u200f\u2060\ufeff\u00ad\u034f]/g, '').replace(/[ \t\u00a0]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
 
 /** Imágenes de un punto que solo sirven para avisar al remitente que se abrió el correo. */
 function esRastreador(a: Record<string, string>) {

@@ -435,7 +435,7 @@ export async function savePermissions(f: FormData) {
   const { supabase, user } = await requireUser();
   await supabase.from('assistant_settings').upsert({
     user_id: user.id, client: s(f, 'client') || 'claude', can_read: true, can_write: f.get('can_write') === 'on',
-    can_finance: f.get('can_finance') === 'on', can_delete: false, updated_at: new Date().toISOString(),
+    can_finance: f.get('can_finance') === 'on', can_mail: f.get('can_mail') === 'on', can_delete: false, updated_at: new Date().toISOString(),
   });
   for (const id of f.getAll('space').map(String)) {
     await supabase.from('assistant_space_access').upsert({ user_id: user.id, space_id: id, allowed: f.get(`sp:${id}`) === 'on' });

@@ -60,6 +60,7 @@ export default async function Assistant({ searchParams }: { searchParams: Promis
           ))}
           <label className="toggle-row"><div><b>Crear y editar tareas</b><span>Mover estados, comentar y crear tareas.</span></div><input type="checkbox" name="can_write" defaultChecked={settings?.can_write ?? true} style={{ accentColor: 'var(--violet)', width: 18, height: 18 }} /></label>
           <label className="toggle-row"><div><b>Anotar gastos</b><span>Solo en espacios donde eres dueño o socio.</span></div><input type="checkbox" name="can_finance" defaultChecked={settings?.can_finance ?? false} style={{ accentColor: 'var(--violet)', width: 18, height: 18 }} /></label>
+          <label className="toggle-row"><div><b>Leer correos completos</b><span>Tu IA siempre ve remitente, asunto y resumen. Con esto también lee el contenido, que puede traer códigos o datos privados.</span></div><input type="checkbox" name="can_mail" defaultChecked={settings?.can_mail ?? false} style={{ accentColor: 'var(--violet)', width: 18, height: 18 }} /></label>
           <p className="note">El asistente nunca borra nada.</p>
           <button className="pill solid" type="submit" style={{ alignSelf: 'flex-start' }}>Guardar permisos</button>
         </form>

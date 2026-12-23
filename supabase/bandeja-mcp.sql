@@ -1,10 +1,13 @@
 -- Herramientas de correo del servidor MCP (ver lib/mcp-tools.ts).
 -- Solo leen la Bandeja de quien es dueño del token: remitente, asunto, resumen, fecha, estado y enlace.
+-- El correo completo (leer_correo) necesita además el permiso `can_mail`, que cada persona activa en Asistente.
+
+alter table public.assistant_settings add column if not exists can_mail boolean not null default false;
 
 create or replace function private.mcp_correo_json(m public.mail_messages, a public.mail_accounts)
 returns jsonb language sql stable set search_path to '' as $$
   select jsonb_build_object(
-    'cuenta', coalesce(nullif(a.name, ''), a.email), 'grupo', a.label,
+    'id', m.id, 'cuenta', coalesce(nullif(a.name, ''), a.email), 'grupo', a.label,
     'de', nullif(m.from_name, ''), 'correo_de', m.from_email,
     'asunto', m.subject, 'resumen', m.snippet, 'carpeta', m.folder,
     'fecha', to_char(m.sent_at at time zone 'America/Bogota', 'YYYY-MM-DD HH24:MI'),
@@ -53,6 +56,23 @@ begin
       and (m.from_name ilike t or m.from_email ilike t or m.subject ilike t or m.snippet ilike t)
     order by m.sent_at desc limit lim) x);
 end $$;
+
+-- Dónde está un correo y la llave de su cuenta, que sigue cifrada: solo el servidor de Órbita la puede abrir (BANDEJA_CLAVE).
+create or replace function public.mcp_correo_fuente(p_token text, p_id text)
+returns jsonb language plpgsql security definer set search_path to '' as $$
+declare uid uuid := private.token_user(p_token); r jsonb;
+begin
+  if not coalesce((select can_mail from public.assistant_settings where user_id = uid), false) then
+    raise exception 'Falta tu permiso: activa «Leer correos completos» en Órbita → Asistente.';
+  end if;
+  select jsonb_build_object('proveedor', a.provider, 'remoto', m.remote_id, 'llave', c.secret, 'correo', private.mcp_correo_json(m, a)) into r
+  from public.mail_messages m join public.mail_accounts a on a.id = m.account_id join private.mail_credentials c on c.account_id = a.id
+  where m.id::text = lower(trim(p_id)) and m.user_id = uid and a.user_id = uid;
+  if r is null then raise exception 'Ese correo no está en tu bandeja. Usa el id que dan ver_correos o buscar_correos.'; end if;
+  return r;
+end $$;
+revoke all on function public.mcp_correo_fuente(text, text) from public;
+grant execute on function public.mcp_correo_fuente(text, text) to anon, authenticated;
 
 revoke all on function private.mcp_correo_json(public.mail_messages, public.mail_accounts) from public;
 grant execute on function public.mcp_correos(text, text, text, boolean, int, int) to anon, authenticated;
