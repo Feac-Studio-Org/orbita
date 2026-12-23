@@ -15,23 +15,25 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
-  const { data } = await supabase.auth.getUser();
+  // Verifica la firma de la sesión aquí mismo (y la renueva si venció), sin un viaje al servidor de cuentas por cada clic.
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims;
   const path = request.nextUrl.pathname;
   // La app de computador abre directo en el inicio de sesión: nada de presentación ni de "descarga la app".
   const desktop = /OrbitaDesktop/.test(request.headers.get('user-agent') ?? '');
   if (desktop && (path.startsWith('/bienvenida') || path.startsWith('/descargar'))) {
     const url = request.nextUrl.clone();
-    url.pathname = data.user ? '/' : '/login';
+    url.pathname = user ? '/' : '/login';
     url.search = '';
     return NextResponse.redirect(url);
   }
-  if (!data.user && path === '/') {
+  if (!user && path === '/') {
     const url = request.nextUrl.clone();
     if (desktop) { url.pathname = '/login'; return NextResponse.redirect(url); }
     url.pathname = '/bienvenida';
     return NextResponse.rewrite(url);
   }
-  if (!data.user && !PUBLIC.some((p) => path.startsWith(p))) {
+  if (!user && !PUBLIC.some((p) => path.startsWith(p))) {
     const url = request.nextUrl.clone();
     url.pathname = '/login';
     url.search = '';

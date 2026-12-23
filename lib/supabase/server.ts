@@ -22,10 +22,13 @@ export async function createClient() {
   });
 }
 
-/** Usuario actual o redirección al inicio de sesión. Una sola consulta por petición. */
+/**
+ * Usuario actual o redirección al inicio de sesión. La sesión se comprueba por su firma, sin consultar a Supabase:
+ * los datos siguen protegidos por las reglas de la base (RLS). Donde se conectan cuentas externas se usa getUser().
+ */
 export const requireUser = cache(async () => {
   const supabase = await createClient();
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) redirect('/login');
-  return { supabase, user: data.user };
+  const { data } = await supabase.auth.getClaims();
+  if (!data) redirect('/login');
+  return { supabase, user: { id: data.claims.sub, email: data.claims.email } };
 });

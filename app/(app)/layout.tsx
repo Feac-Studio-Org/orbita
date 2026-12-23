@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { Suspense } from 'react';
 import { Sidebar, TabBar, TopTitle } from '@/components/nav';
 import { AvisoSinConexion } from '@/components/pwa';
@@ -38,8 +39,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <input name="q" placeholder="Buscar tareas, proyectos y documentos" aria-label="Buscar" />
           </form>
           <div className="top-spacer" style={{ flex: 1 }} />
-          <a href="/buscar" className="icon-link search-link" aria-label="Buscar"><Icon name="search" className="" /></a>
-          <a href="/notificaciones" className="icon-link" aria-label={`Notificaciones${count ? `: ${count} sin leer` : ''}`}><Icon name="bell" className="" />{!!count && <span className="dot-badge" />}</a>
+          <Link href="/buscar" className="icon-link search-link" aria-label="Buscar"><Icon name="search" className="" /></Link>
+          <Link href="/notificaciones" className="icon-link" aria-label={`Notificaciones${count ? `: ${count} sin leer` : ''}`}><Icon name="bell" className="" />{!!count && <span className="dot-badge" />}</Link>
           <form action="/auth/salir" method="post"><button className="pill mini out-btn" type="submit" title="Cerrar sesión" aria-label="Salir"><Icon name="out" size={14} className="" /><span>Salir</span></button></form>
         </header>
         <AvisoSinConexion />

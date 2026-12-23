@@ -447,8 +447,10 @@ details.add[open] > summary { margin-bottom: 12px; }
 .chat-title h2 { font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .call-bar { display: flex; align-items: center; gap: 12px; margin: 12px 20px 0; padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(76, 195, 138, .35); background: var(--ok-wash); font-size: 13.5px; }
 .call-bar > div { flex: 1; min-width: 0; }
-.live-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 rgba(76, 195, 138, .6); animation: live 1.8s infinite; flex: none; }
-@keyframes live { 70% { box-shadow: 0 0 0 8px rgba(76, 195, 138, 0); } 100% { box-shadow: 0 0 0 0 rgba(76, 195, 138, 0); } }
+.live-dot { position: relative; width: 9px; height: 9px; border-radius: 50%; background: var(--ok); flex: none; }
+/* El latido mueve una capa aparte y para a los pocos segundos: animar la sombra redibujaba la página entera sin descanso. */
+.live-dot::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--ok); opacity: 0; animation: live 1.8s 4; }
+@keyframes live { 0% { opacity: .6; transform: none; } 70%, 100% { opacity: 0; transform: scale(2.6); } }
 .chat-list { flex: 1; overflow-y: auto; padding: 14px 8px 10px; scrollbar-width: thin; }
 .chat-empty { padding: 40px 20px; display: grid; gap: 6px; }
 .chat-empty b { font-size: 22px; font-weight: 600; }
@@ -1271,3 +1273,7 @@ table.fin-res tr.fin-clave > * { font-weight: 600; background: var(--ink-3); }
     background-repeat: no-repeat; background-position: right 11px center;
   }
 }
+
+/* Espera entre secciones: aparece solo si los datos tardan más de un instante. */
+.cargando { display: grid; gap: 14px; animation: del-in .25s .15s var(--ease) both; }
+.cargando i { display: block; border-radius: 12px; background: var(--ink-3); }

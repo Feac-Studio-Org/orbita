@@ -16,17 +16,20 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
   const { key } = await params;
   const sp = await searchParams;
   const { supabase, projects } = await getContext();
-  const { data: i } = await supabase.from('issues').select('*').eq('key', key.toUpperCase()).single();
+  const clave = key.toUpperCase();
+  const [{ data: i }, { data: subs }, { data: comments }, { data: events }] = await Promise.all([
+    supabase.from('issues').select('*').eq('key', clave).single(),
+    supabase.from('subtasks').select('id, title, done, issues!inner (key)').eq('issues.key', clave).order('position'),
+    supabase.from('comments').select('id, body, author_id, author_kind, author_label, created_at, issues!inner (key)').eq('issues.key', clave).order('created_at'),
+    supabase.from('issue_events').select('kind, data, actor_kind, created_at, issues!inner (key)').eq('issues.key', clave).order('created_at', { ascending: false }).limit(30),
+  ]);
   if (!i) notFound();
   const p = projects.find((x) => x.id === i.project_id)!;
-  const [{ data: epics }, { data: subs }, { data: comments }, { data: events }] = await Promise.all([
-    supabase.from('epics').select('id, key, name').eq('project_id', p.id).order('position'),
-    supabase.from('subtasks').select('id, title, done').eq('issue_id', i.id).order('position'),
-    supabase.from('comments').select('id, body, author_id, author_kind, author_label, created_at').eq('issue_id', i.id).order('created_at'),
-    supabase.from('issue_events').select('kind, data, actor_kind, created_at').eq('issue_id', i.id).order('created_at', { ascending: false }).limit(30),
-  ]);
   const authorIds = [...new Set((comments ?? []).map((c) => c.author_id).filter(Boolean))];
-  const { data: people } = authorIds.length ? await supabase.from('profiles').select('id, full_name').in('id', authorIds) : { data: [] as { id: string; full_name: string }[] };
+  const [{ data: epics }, { data: people }] = await Promise.all([
+    supabase.from('epics').select('id, key, name').eq('project_id', p.id).order('position'),
+    authorIds.length ? supabase.from('profiles').select('id, full_name').in('id', authorIds) : Promise.resolve({ data: [] as { id: string; full_name: string }[] }),
+  ]);
   const late = isLate(i.due_date, i.status);
   const describe = (e: { kind: string; data: any }) => {
     const base = EVENT[e.kind] ?? e.kind;

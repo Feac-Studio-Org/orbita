@@ -34,6 +34,15 @@ function ago(iso: string) {
   return d < 30 ? `hace ${d} d` : new Date(iso).toLocaleDateString('es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'short' });
 }
 
+const NADA = Promise.resolve({ data: [] as any[] });
+
+/** Miembros del espacio con su nombre y foto. */
+async function miembros(supabase: Awaited<ReturnType<typeof getContext>>['supabase'], spaceId: string) {
+  const { data: sm } = await supabase.from('space_members').select('user_id, role').eq('space_id', spaceId);
+  const { data: profs } = sm?.length ? await supabase.from('profiles').select('id, full_name, avatar_url').in('id', sm.map((m) => m.user_id)) : { data: [] };
+  return { sm, profs };
+}
+
 export default async function ProjectPage({ params, searchParams }: { params: Promise<{ key: string }>; searchParams: Promise<{ tab?: string; doc?: string; editar?: string; sprint?: string; ok?: string; error?: string }> }) {
   const { key } = await params;
   const sp = await searchParams;
@@ -49,18 +58,21 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
     .map(([t, l]) => [t, t === 'backlog' && !feat.sprints ? 'Lista' : l] as const);
   const tab = tabs.some(([t]) => t === sp.tab) ? sp.tab! : 'resumen';
 
-  const [{ data: issues }, { data: epics }, { data: sm }, { data: pa }, { data: sprintRows }] = await Promise.all([
+  const [{ data: issues }, { data: epics }, { sm, profs }, { data: pa }, { data: sprintRows }, { data: events }, { data: comments }, { data: docs }, { data: fin }] = await Promise.all([
     supabase.from('issues').select('id, key, number, title, status, priority, due_date, epic_id, sprint_id, assignee_id, updated_at, subtasks (done)').eq('project_id', p.id).order('number'),
     supabase.from('epics').select('id, key, name, description, status, start_date, end_date, position').eq('project_id', p.id).order('position').order('created_at'),
-    supabase.from('space_members').select('user_id, role').eq('space_id', p.space_id),
+    miembros(supabase, p.space_id),
     supabase.from('project_access').select('user_id').eq('project_id', p.id),
     supabase.from('sprints').select('id, name, goal, start_date, end_date, state, created_at').eq('project_id', p.id).order('created_at'),
+    tab === 'resumen' ? supabase.from('issue_events').select('issue_id, actor_id, actor_kind, kind, data, created_at, issues!inner (project_id)').eq('issues.project_id', p.id).order('created_at', { ascending: false }).limit(14) : NADA,
+    tab === 'resumen' ? supabase.from('comments').select('issue_id, author_id, author_kind, author_label, created_at, issues!inner (project_id)').eq('issues.project_id', p.id).order('created_at', { ascending: false }).limit(8) : NADA,
+    tab === 'documentos' ? supabase.from('doc_pages').select('id, title, body, source_url, position, updated_at').eq('project_id', p.id).order('position') : NADA,
+    tab === 'finanzas' ? supabase.from('finance_entries').select('*').eq('project_id', p.id).order('created_at') : NADA,
   ]);
   const all = issues ?? [];
   const eps = epics ?? [];
   const access = new Set((pa ?? []).map((a) => a.user_id));
   const team = (sm ?? []).filter((m) => ['owner', 'partner'].includes(m.role) || access.has(m.user_id));
-  const { data: profs } = team.length ? await supabase.from('profiles').select('id, full_name, avatar_url').in('id', team.map((m) => m.user_id)) : { data: [] };
   const people = team.map((m) => { const pr = profs?.find((x) => x.id === m.user_id); return { id: m.user_id, name: pr?.full_name || 'Sin nombre', avatar: pr?.avatar_url ?? null, role: m.role as string }; });
   const epicName = (id: string | null) => eps.find((e) => e.id === id)?.name;
   const sprints = sprintRows ?? [];
@@ -76,11 +88,6 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
 
   let body: React.ReactNode = null;
   if (tab === 'resumen') {
-    const ids = all.map((i) => i.id);
-    const [{ data: events }, { data: comments }] = ids.length ? await Promise.all([
-      supabase.from('issue_events').select('issue_id, actor_id, actor_kind, kind, data, created_at').in('issue_id', ids).order('created_at', { ascending: false }).limit(14),
-      supabase.from('comments').select('issue_id, author_id, author_kind, author_label, created_at').in('issue_id', ids).order('created_at', { ascending: false }).limit(8),
-    ]) : [{ data: [] }, { data: [] }];
     const feed = [
       ...(events ?? []).map((e) => ({ ...e, what: e.kind === 'created' ? 'creó' : e.kind === 'status' ? `movió a ${STATUS[(e.data as { to?: string })?.to ?? ''] ?? 'otro estado'}` : 'actualizó' })),
       ...(comments ?? []).map((c) => ({ issue_id: c.issue_id, actor_id: c.author_id, actor_kind: c.author_kind, created_at: c.created_at, what: 'comentó en', label: c.author_label })),
@@ -347,7 +354,6 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       </div>
     );
   } else if (tab === 'documentos') {
-    const { data: docs } = await supabase.from('doc_pages').select('id, title, body, source_url, position, updated_at').eq('project_id', p.id).order('position');
     const current = docs?.find((d) => d.id === sp.doc) ?? docs?.[0];
     body = (
       <div className="docs">
@@ -383,7 +389,6 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       </div>
     );
   } else if (tab === 'finanzas') {
-    const { data: fin } = await supabase.from('finance_entries').select('*').eq('project_id', p.id).order('created_at');
     body = (
       <>
         {fin?.length ? (

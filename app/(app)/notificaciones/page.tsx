@@ -9,12 +9,12 @@ export const metadata = { title: 'Notificaciones' };
 export default async function Notifications({ searchParams }: { searchParams: Promise<{ ok?: string }> }) {
   const { ok } = await searchParams;
   const { supabase, user } = await getContext();
-  const { data: prefs } = await supabase.from('notification_prefs').select('*').eq('user_id', user.id);
-  const pref = (k: string, f: 'in_app' | 'push') => prefs?.find((p) => p.kind === k)?.[f] ?? true;
-  const [{ data: items }, { data: activity }] = await Promise.all([
+  const [{ data: prefs }, { data: items }, { data: activity }] = await Promise.all([
+    supabase.from('notification_prefs').select('*').eq('user_id', user.id),
     supabase.from('notifications').select('*').eq('user_id', user.id).order('created_at', { ascending: false }).limit(50),
     supabase.from('activity_log').select('summary, actor_kind, created_at, space_id').order('created_at', { ascending: false }).limit(20),
   ]);
+  const pref = (k: string, f: 'in_app' | 'push') => prefs?.find((p) => p.kind === k)?.[f] ?? true;
   return (
     <>
       <ViewHead label="Todo en un lugar" title="Notificaciones" text="Avisos para ti y la actividad reciente de tus espacios.">

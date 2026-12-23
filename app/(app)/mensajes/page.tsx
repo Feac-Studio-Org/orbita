@@ -10,9 +10,11 @@ export const metadata = { title: 'Mensajes' };
 export default async function Messages({ searchParams }: { searchParams: Promise<{ canal?: string; error?: string }> }) {
   const { canal, error } = await searchParams;
   const { supabase, spaces, projects, user, profile } = await getContext();
-  const { data: channels } = await supabase.from('channels').select('id, name, space_id, project_id, kind, created_at').order('name');
-  const { data: parts } = await supabase.from('channel_participants').select('channel_id, user_id');
-  const { data: contacts } = await supabase.rpc('my_contacts');
+  const [{ data: channels }, { data: parts }, { data: contacts }] = await Promise.all([
+    supabase.from('channels').select('id, name, space_id, project_id, kind, created_at').order('name'),
+    supabase.from('channel_participants').select('channel_id, user_id'),
+    supabase.rpc('my_contacts'),
+  ]);
   const current = channels?.find((c) => c.id === canal) ?? channels?.[0];
   const teams = spaces.filter((s) => s.kind === 'team');
   const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();

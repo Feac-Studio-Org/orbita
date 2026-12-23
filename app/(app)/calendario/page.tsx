@@ -19,6 +19,12 @@ type Item = { id?: string; title: string; start: number; end: number; cls: strin
 const S = 5.5, E = 23, PX = 38;
 const toH = (t: string) => { const [h, m] = t.split(':').map(Number); return h + m / 60; };
 
+async function eventosDeGoogle(supabase: Awaited<ReturnType<typeof getContext>>['supabase'], monday: string) {
+  const { data: rt } = await supabase.rpc('google_refresh_token');
+  const token = rt ? await accessToken(String(rt)) : null;
+  return token ? listEvents(token, `${monday}T00:00:00-05:00`, `${addDays(monday, 7)}T00:00:00-05:00`) : null;
+}
+
 export default async function Calendar({ searchParams }: { searchParams: Promise<{ semana?: string; ok?: string; error?: string }> }) {
   const sp = await searchParams;
   const { supabase, spaces, user } = await getContext();
@@ -28,7 +34,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
   const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
   const personal = spaces.find((s) => s.kind === 'personal');
 
-  const [{ data: blocks }, { data: status }, { data: myHabits }, { data: hchecks }, { data: bchecks }, { data: eventsRaw }, { data: taskRows }] = await Promise.all([
+  const [{ data: blocks }, { data: status }, { data: myHabits }, { data: hchecks }, { data: bchecks }, { data: eventsRaw }, { data: taskRows }, deGoogle] = await Promise.all([
     supabase.from('schedule_blocks').select('*').order('start_time'),
     supabase.rpc('google_connection_status'),
     supabase.from('habits').select('*').eq('user_id', user.id).is('archived_at', null).order('at_time'),
@@ -36,6 +42,8 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
     supabase.from('block_checks').select('block_id, day').gte('day', monday < today ? monday : today),
     supabase.from('events').select('*').eq('user_id', user.id).order('starts_at'),
     supabase.from('tasks').select('id, title, due_date, due_time, done_at').eq('user_id', user.id).gte('due_date', monday < today ? monday : today).lte('due_date', addDays(monday, 6)).order('due_time', { nullsFirst: true }),
+    // Google va a la vez que lo demás; sin cuenta conectada no hay permiso guardado y no se le pregunta nada.
+    googleConfigured() ? eventosDeGoogle(supabase, monday) : null,
   ]);
   // Plazos de tus tareas personales: aparecen en su día, arriba de la columna.
   const tasksOn = (d: string) => (taskRows ?? []).filter((t) => t.due_date === d);
@@ -46,9 +54,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
   let gEvents: GEvent[] = [];
   let gError = '';
   if (conn && googleConfigured()) {
-    const { data: rt } = await supabase.rpc('google_refresh_token');
-    const token = rt ? await accessToken(String(rt)) : null;
-    if (token) gEvents = await listEvents(token, `${monday}T00:00:00-05:00`, `${addDays(monday, 7)}T00:00:00-05:00`);
+    if (deGoogle) gEvents = deGoogle;
     else gError = 'Google no aceptó la conexión guardada. Desconéctala y vuelve a conectar.';
   }
 

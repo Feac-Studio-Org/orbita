@@ -19,22 +19,22 @@ export default async function Home() {
   if (!(profile?.preferences as { onboarded?: boolean } | null)?.onboarded) redirect('/empezar');
   const today = todayISO();
   const wd = isoWeekday(today);
-  const [{ data: blocks }, { data: issues }, { data: activity }, { data: taskRows }, { data: habitRows }, { data: hchecks }] = await Promise.all([
+  const [{ data: blocks }, { data: issues }, { data: activity }, { data: taskRows }, { data: habitRows }, { data: hchecks }, { data: listRows }, { data: goalRows }, { data: goalTasks }, { data: counts }] = await Promise.all([
+
     supabase.from('schedule_blocks').select('title, tag, kind, weekdays, start_time, end_time, starts_on, ends_on').contains('weekdays', [wd]).order('start_time'),
     modules.projects ? supabase.from('issues').select('key, title, status, priority, due_date, project_id').neq('status', 'done') : Promise.resolve({ data: [] as never[] }),
     modules.assistant ? supabase.from('activity_log').select('summary, actor_kind, created_at').order('created_at', { ascending: false }).limit(4) : Promise.resolve({ data: [] as never[] }),
     modules.tasks ? supabase.from('tasks').select('*').eq('user_id', user.id).is('done_at', null).lte('due_date', addDays(today, 7)).order('due_date').limit(12) : Promise.resolve({ data: [] as never[] }),
     modules.habits ? supabase.from('habits').select('*').eq('user_id', user.id).is('archived_at', null).order('at_time') : Promise.resolve({ data: [] as never[] }),
     modules.habits ? supabase.from('habit_checks').select('habit_id, day').eq('user_id', user.id).eq('day', today) : Promise.resolve({ data: [] as never[] }),
+    modules.tasks ? supabase.from('task_lists').select('id, name, color, position').eq('user_id', user.id).order('position') : Promise.resolve({ data: [] as never[] }),
+    modules.goals ? supabase.from('goals').select('id, title, color, measure, current, target, target_date').eq('user_id', user.id).is('done_at', null).order('target_date', { nullsFirst: false }).limit(4) : Promise.resolve({ data: [] as never[] }),
+    modules.goals ? supabase.from('tasks').select('goal_id, done_at').eq('user_id', user.id).not('goal_id', 'is', null) : Promise.resolve({ data: [] as never[] }),
+    supabase.from('issues').select('project_id, status'),
   ]);
-  const { data: listRows } = modules.tasks ? await supabase.from('task_lists').select('id, name, color, position').eq('user_id', user.id).order('position') : { data: [] };
   const taskLists = (listRows ?? []) as TaskList[];
   const savedList = (await cookies()).get('tk_lista')?.value;
   const lastList = taskLists.find((l) => l.id === savedList)?.id ?? null;
-  const [{ data: goalRows }, { data: goalTasks }] = await Promise.all([
-    modules.goals ? supabase.from('goals').select('id, title, color, measure, current, target, target_date').eq('user_id', user.id).is('done_at', null).order('target_date', { nullsFirst: false }).limit(4) : Promise.resolve({ data: [] as never[] }),
-    modules.goals ? supabase.from('tasks').select('goal_id, done_at').eq('user_id', user.id).not('goal_id', 'is', null) : Promise.resolve({ data: [] as never[] }),
-  ]);
   const goalPct = (g: { id: string; measure: string; current: number; target: number | null }) => {
     if (g.measure === 'number') return g.target ? Math.min(100, Math.round((Number(g.current) / Number(g.target)) * 100)) : 0;
     const its = (goalTasks ?? []).filter((t: { goal_id: string }) => t.goal_id === g.id);
@@ -49,7 +49,6 @@ export default async function Home() {
   const late = open.filter((i) => isLate(i.due_date, i.status));
   const due = open.filter((i) => i.due_date && i.due_date <= addDays(today, 14)).sort((a, b) => a.due_date!.localeCompare(b.due_date!)).slice(0, 7);
   const projName = (id: string) => projects.find((p) => p.id === id)?.name ?? '';
-  const { data: counts } = await supabase.from('issues').select('project_id, status');
   const prog = (id: string) => {
     const all = (counts ?? []).filter((c) => c.project_id === id);
     return { total: all.length, pct: all.length ? Math.round((all.filter((c) => c.status === 'done').length / all.length) * 100) : 0 };

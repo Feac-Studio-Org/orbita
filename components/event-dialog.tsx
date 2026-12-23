@@ -83,7 +83,8 @@ export function EventDialog({ event, today, save, remove, className, style, titl
 export function LiveRefresh({ every = 20000 }: { every?: number }) {
   const router = useRouter();
   useEffect(() => {
-    const tick = () => { if (navigator.onLine && document.visibilityState === 'visible' && !document.querySelector('dialog[open]')) router.refresh(); };
+    let ultima = Date.now();
+    const tick = () => { if (Date.now() - ultima > 5000 && navigator.onLine && document.visibilityState === 'visible' && !document.querySelector('dialog[open]')) { ultima = Date.now(); router.refresh(); } };
     const t = setInterval(tick, every);
     document.addEventListener('visibilitychange', tick);
     window.addEventListener('focus', tick);

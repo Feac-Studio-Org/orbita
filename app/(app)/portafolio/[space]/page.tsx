@@ -26,12 +26,12 @@ export default async function Portfolio({ params }: { params: Promise<{ space: s
 
   const { data } = ids.length ? await supabase.from('issues').select('id, key, title, status, priority, due_date, project_id, assignee_id, created_at').in('project_id', ids) : { data: [] };
   const all = data ?? [];
-  const [{ data: closed }, { data: fin }] = await Promise.all([
+  const assignees = [...new Set(all.map((i) => i.assignee_id).filter(Boolean))] as string[];
+  const [{ data: closed }, { data: fin }, { data: people }] = await Promise.all([
     all.length ? supabase.from('issue_events').select('created_at, data').eq('kind', 'status').in('issue_id', all.map((i) => i.id)).gte('created_at', weeks[0]) : Promise.resolve({ data: [] }),
     showMoney ? supabase.from('finance_entries').select('amount, currency, period, status, occurred_on, created_at, project_id').eq('space_id', space.id) : Promise.resolve({ data: [] }),
+    assignees.length ? supabase.from('profiles').select('id, full_name').in('id', assignees) : Promise.resolve({ data: [] }),
   ]);
-  const assignees = [...new Set(all.map((i) => i.assignee_id).filter(Boolean))] as string[];
-  const { data: people } = assignees.length ? await supabase.from('profiles').select('id, full_name').in('id', assignees) : { data: [] };
 
   const open = all.filter((i) => i.status !== 'done');
   const done = all.length - open.length;
