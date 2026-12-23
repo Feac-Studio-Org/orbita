@@ -12,7 +12,7 @@
     "notes": "Finanzas: ingresos, resumen del mes, gráfica de los últimos 6 meses y metas de ahorro."
   },
   "escritorio": {
-    "version": "2.2.2",
-    "notes": "Conectar Gmail o Zoho Mail abre tu navegador, donde ya están abiertas tus cuentas."
+    "version": "3.0.0",
+    "notes": "Órbita para computador hecha de nuevo: pesa y consume menos. En Linux, las llamadas se abren en tu navegador."
   }
 }
