@@ -2,6 +2,8 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { requireUser } from './supabase/server';
+import { AHORRO_INICIAL, addMonths, cuotas, leerValor } from './finanzas';
+import { money, todayISO } from './format';
 
 const s = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 const opt = (f: FormData, k: string) => s(f, k) || null;
@@ -152,6 +154,92 @@ export async function updateEntry(f: FormData) {
   revalidatePath('/finanzas');
 }
 
+/* ---------- Saldo, compras a cuotas y tarjetas ---------- */
+const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+
+export async function setBalance(f: FormData) {
+  const { supabase, user } = await requireUser();
+  const ret = s(f, 'return') || '/finanzas';
+  const amount = leerValor(s(f, 'amount'));
+  if (!Number.isFinite(amount)) back(ret, 'Escribe un valor válido para el saldo.');
+  const { error } = await supabase.from('finance_balances').upsert({
+    space_id: s(f, 'space'), currency: s(f, 'currency') === 'USD' ? 'USD' : 'COP', amount, as_of: todayISO(), set_at: new Date().toISOString(), set_by: user.id,
+  });
+  if (error) back(ret, 'No se pudo guardar el saldo: ' + error.message);
+  revalidatePath('/finanzas');
+  redirect(ret);
+}
+
+/** Anota la compra simulada como gasto fijo que termina con la última cuota. */
+export async function createInstallment(f: FormData) {
+  const { supabase, user } = await requireUser();
+  const ret = s(f, 'return') || '/finanzas?vista=cuotas';
+  const precio = leerValor(s(f, 'price')), n = Number(s(f, 'count')), cuota = leerValor(s(f, 'amount'));
+  const first = s(f, 'first'), currency = s(f, 'currency') === 'USD' ? 'USD' : 'COP';
+  if (!s(f, 'concept')) back(ret, 'Escribe qué vas a comprar.');
+  if (!cuotas(precio, n, cuota)) back(ret, 'Revisa el precio, las cuotas y el valor de cada una.');
+  if (!FECHA.test(first)) back(ret, 'Elige la fecha de la primera cuota.');
+  const { error } = await supabase.from('finance_entries').insert({
+    kind: 'expense', space_id: s(f, 'space'), concept: s(f, 'concept'), amount: cuota, currency, period: 'monthly', status: 'active',
+    occurred_on: first, charge_day: Number(first.slice(8, 10)), ends_on: addMonths(first, n - 1),
+    note: `${n} ${n === 1 ? 'cuota' : 'cuotas'} · de contado ${money(precio, currency)}`, created_by: user.id,
+  });
+  if (error) back(ret, 'No se pudo anotar: ' + error.message);
+  revalidatePath('/finanzas');
+  back(ret, `«${s(f, 'concept')}» quedó en tus gastos fijos hasta la última cuota.`, 'ok');
+}
+
+export async function createCard(f: FormData) {
+  const { supabase, user } = await requireUser();
+  const ret = s(f, 'return') || '/finanzas?vista=tarjetas';
+  const day = Number(s(f, 'pay_day'));
+  if (!s(f, 'name')) back(ret, 'Ponle un nombre a la tarjeta.');
+  if (!Number.isInteger(day) || day < 1 || day > 31) back(ret, 'El día de pago va del 1 al 31.');
+  const { error } = await supabase.from('finance_cards').insert({ space_id: s(f, 'space'), name: s(f, 'name').slice(0, 80), pay_day: day, starts_on: todayISO(), created_by: user.id });
+  if (error) back(ret, 'No se pudo guardar la tarjeta: ' + error.message);
+  revalidatePath('/finanzas');
+  redirect(ret);
+}
+
+/** Si cambia el día de pago, la cuenta arranca desde hoy: así el día nuevo no aparece como atrasado. */
+export async function updateCard(f: FormData) {
+  const { supabase } = await requireUser();
+  const ret = s(f, 'return') || '/finanzas?vista=tarjetas';
+  const day = Number(s(f, 'pay_day'));
+  if (!s(f, 'name')) back(ret, 'Ponle un nombre a la tarjeta.');
+  if (!Number.isInteger(day) || day < 1 || day > 31) back(ret, 'El día de pago va del 1 al 31.');
+  const { data: c } = await supabase.from('finance_cards').select('pay_day').eq('id', s(f, 'id')).single();
+  const { error } = await supabase.from('finance_cards').update({ name: s(f, 'name').slice(0, 80), pay_day: day, ...(c && c.pay_day !== day ? { starts_on: todayISO() } : {}) }).eq('id', s(f, 'id'));
+  if (error) back(ret, 'No se pudo guardar la tarjeta: ' + error.message);
+  revalidatePath('/finanzas');
+  redirect(ret);
+}
+
+/** Marca pagado un mes concreto: repetir el clic no marca el mes siguiente. */
+export async function payCard(f: FormData) {
+  const { supabase, user } = await requireUser();
+  const ret = s(f, 'return') || '/finanzas?vista=tarjetas';
+  const { error } = await supabase.from('finance_card_payments').upsert(
+    { card_id: s(f, 'id'), space_id: s(f, 'space'), month: s(f, 'month'), paid_on: todayISO(), created_by: user.id }, { onConflict: 'card_id,month', ignoreDuplicates: true });
+  if (error) back(ret, 'No se pudo marcar el pago: ' + error.message);
+  revalidatePath('/finanzas');
+  redirect(ret);
+}
+
+export async function unpayCard(f: FormData) {
+  const { supabase } = await requireUser();
+  await supabase.from('finance_card_payments').delete().eq('card_id', s(f, 'id')).eq('month', s(f, 'month'));
+  revalidatePath('/finanzas');
+  redirect(s(f, 'return') || '/finanzas?vista=tarjetas');
+}
+
+export async function deleteCard(f: FormData) {
+  const { supabase } = await requireUser();
+  await supabase.from('finance_cards').delete().eq('id', s(f, 'id'));
+  revalidatePath('/finanzas');
+  redirect(s(f, 'return') || '/finanzas?vista=tarjetas');
+}
+
 /* ---------- Ahorro ---------- */
 const num = (f: FormData, k: string) => Number(s(f, k).replace(/\./g, '').replace(',', '.'));
 
@@ -166,7 +254,7 @@ export async function createGoal(f: FormData) {
   }).select('id').single();
   if (error) back(ret, 'No se pudo crear la meta: ' + error.message);
   const first = num(f, 'saved');
-  if (data && first > 0) await supabase.from('savings_moves').insert({ goal_id: data.id, space_id: s(f, 'space'), amount: first, note: 'Lo que ya tenía ahorrado', created_by: user.id });
+  if (data && first > 0) await supabase.from('savings_moves').insert({ goal_id: data.id, space_id: s(f, 'space'), amount: first, note: AHORRO_INICIAL, created_by: user.id });
   revalidatePath('/finanzas');
   redirect(ret);
 }

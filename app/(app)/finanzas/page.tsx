@@ -2,11 +2,12 @@ import Link from 'next/link';
 import { getContext } from '@/lib/data';
 import { FIN_STATUS, PERIOD, fmtDate, money, todayISO } from '@/lib/format';
 import { Empty, ViewHead } from '@/components/bits';
-import { addSavingMove, createExpense, createGoal, deleteExpense, deleteGoal, deleteSavingMove, setExpenseStatus, setGoalDone } from '@/lib/actions';
+import { addSavingMove, createCard, createExpense, createGoal, deleteCard, deleteExpense, deleteGoal, deleteSavingMove, payCard, setBalance, setExpenseStatus, setGoalDone, unpayCard, updateCard } from '@/lib/actions';
 import { DeleteButton } from '@/components/delete-button';
 import { AreaLine, PairColumns, Ring, StackBars } from '@/components/charts';
 import { HojaCelda } from '@/components/hoja-celda';
-import { COLOR, buckets, mainCurrency, monthlyValue, occurrences, perMonth, short, total, type Entry, type Goal, type Move, type Rango } from '@/lib/finanzas';
+import { SimuladorCuotas } from '@/components/simulador-cuotas';
+import { AHORRO_INICIAL, COLOR, balanceAt, buckets, isFixed, mainCurrency, monthRange, monthlyValue, occurrences, perMonth, proximoPago, short, textoPago, total, type Balance, type Card, type CardPayment, type Entry, type Goal, type Move, type Rango } from '@/lib/finanzas';
 
 export const metadata = { title: 'Finanzas' };
 
@@ -17,6 +18,10 @@ function sums(rows: { amount: number; currency: string }[]) {
   return k.length ? k.map((c) => money(t[c], c)).join(' · ') : '0';
 }
 
+const VISTAS = [['resumen', 'Resumen'], ['movimientos', 'Ingresos y gastos'], ['ahorro', 'Ahorro'], ['tarjetas', 'Tarjetas'], ['cuotas', 'Simulador de cuotas']] as const;
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const mes = (day: string) => MESES[+day.slice(5, 7) - 1];
+
 type SP = { espacio?: string; proyecto?: string; vista?: string; rango?: string; tipo?: string; error?: string; ok?: string };
 
 export default async function Finance({ searchParams }: { searchParams: Promise<SP> }) {
@@ -26,19 +31,25 @@ export default async function Finance({ searchParams }: { searchParams: Promise<
   if (!allowed.length) return <><ViewHead label="Finanzas" title="Finanzas" /><Empty action={<Link className="pill" href="/ajustes">Ir a Ajustes</Link>}>Ningún espacio tiene finanzas activas.</Empty></>;
   const space = allowed.find((s) => s.id === sp.espacio) ?? allowed[0];
   const proj = space.projects.find((p) => p.key === sp.proyecto);
-  const vista = sp.vista === 'movimientos' || sp.vista === 'ahorro' ? sp.vista : 'resumen';
+  const vista = VISTAS.find(([k]) => k === sp.vista)?.[0] ?? 'resumen';
   const rango: Rango = sp.rango === 'semana' || sp.rango === 'año' ? sp.rango : 'mes';
 
   let q = supabase.from('finance_entries').select('*').eq('space_id', space.id).order('created_at');
-  if (proj) q = q.eq('project_id', proj.id);
-  const [{ data }, { data: g }, { data: m }] = await Promise.all([
+  if (proj && (vista === 'resumen' || vista === 'movimientos')) q = q.eq('project_id', proj.id);
+  const [{ data }, { data: g }, { data: m }, { data: b }, { data: c }, { data: cp }] = await Promise.all([
     q,
     supabase.from('savings_goals').select('id, name, target, currency, due_on, note, done, created_at').eq('space_id', space.id).order('created_at'),
-    supabase.from('savings_moves').select('id, goal_id, amount, occurred_on, note').eq('space_id', space.id).order('occurred_on', { ascending: false }).order('created_at', { ascending: false }),
+    supabase.from('savings_moves').select('id, goal_id, amount, occurred_on, note, created_at').eq('space_id', space.id).order('occurred_on', { ascending: false }).order('created_at', { ascending: false }),
+    supabase.from('finance_balances').select('currency, amount, as_of, set_at').eq('space_id', space.id),
+    supabase.from('finance_cards').select('id, name, pay_day, starts_on').eq('space_id', space.id).order('created_at'),
+    supabase.from('finance_card_payments').select('card_id, month, paid_on').eq('space_id', space.id).order('month', { ascending: false }),
   ]);
   const rows = (data ?? []) as Entry[];
   const goals = (g ?? []) as Goal[];
   const moves = (m ?? []) as Move[];
+  const balances = (b ?? []) as Balance[];
+  const cards = (c ?? []) as Card[];
+  const payments = (cp ?? []) as CardPayment[];
 
   const base = `/finanzas?espacio=${space.id}${proj ? '&proyecto=' + proj.key : ''}`;
   const link = (p: Partial<Record<'vista' | 'rango' | 'tipo', string>>) => {
@@ -60,40 +71,40 @@ export default async function Finance({ searchParams }: { searchParams: Promise<
       {space.role === 'partner' && <div className="callout">Eres socio de {space.name}, no dueño. Estas cuentas son del espacio compartido y no se suman a las tuyas personales.</div>}
       <div className="fin-bar">
         <div className="chips" role="tablist" aria-label="Vista">
-          {([['resumen', 'Resumen'], ['movimientos', 'Ingresos y gastos'], ['ahorro', 'Ahorro']] as const).map(([k, l]) => (
+          {VISTAS.map(([k, l]) => (
             <Link key={k} className="chip" href={link({ vista: k, tipo: '' })} aria-current={vista === k ? 'page' : undefined}>{l}</Link>
           ))}
         </div>
         {space.kind === 'personal' && <span className="note">Solo tú ves esta pestaña.</span>}
       </div>
-      {vista !== 'ahorro' && space.projects.length > 1 && (
+      {(vista === 'resumen' || vista === 'movimientos') && space.projects.length > 1 && (
         <div className="chips">
           <Link className="chip" href={`/finanzas?espacio=${space.id}${vista !== 'resumen' ? '&vista=' + vista : ''}`} aria-current={!proj ? 'page' : undefined}>Todo el espacio</Link>
           {space.projects.map((p) => <Link key={p.key} className="chip" href={`/finanzas?espacio=${space.id}&proyecto=${p.key}${vista !== 'resumen' ? '&vista=' + vista : ''}`} aria-current={proj?.key === p.key ? 'page' : undefined}>{p.name}</Link>)}
         </div>
       )}
 
-      {vista === 'resumen' && <Resumen rows={rows} goals={goals} moves={moves} rango={rango} link={link} base={base} />}
+      {vista === 'resumen' && <PagosCerca cards={cards} payments={payments} spaceId={space.id} ret={ret} />}
+      {vista === 'resumen' && <Resumen rows={rows} goals={goals} moves={moves} balances={balances} rango={rango} link={link} base={base} spaceId={space.id} proj={proj?.name} ret={ret} />}
       {vista === 'movimientos' && <Movimientos rows={rows} tipo={sp.tipo} space={space} proj={proj} ret={ret} link={link} />}
       {vista === 'ahorro' && <Ahorro goals={goals} moves={moves} spaceId={space.id} ret={ret} />}
+      {vista === 'tarjetas' && <Tarjetas cards={cards} payments={payments} spaceId={space.id} ret={ret} />}
+      {vista === 'cuotas' && <Simulador rows={rows} goals={goals} moves={moves} balances={balances} space={space.id} />}
     </>
   );
 }
 
 /* ---------- Resumen: el mes, la hoja de presupuesto y las gráficas ---------- */
-function Resumen({ rows, goals, moves, rango, link, base }: { rows: Entry[]; goals: Goal[]; moves: Move[]; rango: Rango; link: (p: Record<string, string>) => string; base: string }) {
+function Resumen({ rows, goals, moves, balances, rango, link, base, spaceId, proj, ret }: { rows: Entry[]; goals: Goal[]; moves: Move[]; balances: Balance[]; rango: Rango; link: (p: Record<string, string>) => string; base: string; spaceId: string; proj?: string; ret: string }) {
   const cur = mainCurrency(rows, goals);
   const inCur = rows.filter((r) => r.currency === cur);
   const others = rows.length - inCur.length;
   const today = todayISO();
-  const month = { from: today.slice(0, 8) + '01', to: today.slice(0, 8) + '31' };
+  const month = monthRange(0, today), prev = monthRange(-1, today);
   const goalCur = new Set(goals.filter((x) => x.currency === cur).map((x) => x.id));
-  const savedIn = (b: { from: string; to: string }) => moves.filter((x) => goalCur.has(x.goal_id) && x.occurred_on >= b.from && x.occurred_on <= b.to).reduce((a, x) => a + Number(x.amount), 0);
 
-  const inc = total(inCur, 'income', month), exp = total(inCur, 'expense', month), sav = savedIn(month);
-  const left = inc - exp - sav;
-  const fixedInc = inCur.filter((r) => r.kind === 'income' && r.period !== 'once' && r.status !== 'cancelled');
-  const fixedExp = inCur.filter((r) => r.kind === 'expense' && r.period !== 'once' && r.status !== 'cancelled');
+  const fixedInc = inCur.filter((r) => r.kind === 'income' && isFixed(r, today));
+  const fixedExp = inCur.filter((r) => r.kind === 'expense' && isFixed(r, today));
   const fi = fixedInc.reduce((a, r) => a + monthlyValue(r), 0), fe = fixedExp.reduce((a, r) => a + monthlyValue(r), 0);
   const savedAll = moves.filter((x) => goalCur.has(x.goal_id)).reduce((a, x) => a + Number(x.amount), 0);
 
@@ -115,12 +126,7 @@ function Resumen({ rows, goals, moves, rango, link, base }: { rows: Entry[]; goa
 
   return (
     <>
-      <div className="stat-row">
-        <div className="stat"><span className="label">Ingresos del mes</span><b className="num">{money(inc, cur)}</b><span>lo que te entra este mes</span></div>
-        <div className="stat"><span className="label">Gastos del mes</span><b className="num">{money(exp, cur)}</b><span>fijos y únicos de este mes</span></div>
-        <div className="stat"><span className="label">Ahorrado este mes</span><b className="num">{money(sav, cur)}</b><span>aportes a tus metas</span></div>
-        <div className="stat"><span className="label">Te queda</span><b className={'num' + (left < 0 ? ' fin-neg' : '')}>{money(left, cur)}</b><span>{left < 0 ? 'gastas más de lo que entra' : 'ingresos − gastos − ahorro'}</span></div>
-      </div>
+      <TablaResumen entries={inCur} moves={moves.filter((x) => goalCur.has(x.goal_id))} balance={balances.find((x) => x.currency === cur)} cur={cur} month={month} prev={prev} today={today} spaceId={spaceId} proj={proj} ret={ret} />
 
       <section className="panel">
         <div className="panel-head">
@@ -163,13 +169,69 @@ function Resumen({ rows, goals, moves, rango, link, base }: { rows: Entry[]; goa
   );
 }
 
+/** El mes en una tabla corta, comparado con el anterior. El saldo es de todo el espacio, así que no sale al filtrar un proyecto. */
+function TablaResumen({ entries, moves, balance, cur, month, prev, today, spaceId, proj, ret }: { entries: Entry[]; moves: Move[]; balance?: Balance; cur: string; month: { from: string; to: string }; prev: { from: string; to: string }; today: string; spaceId: string; proj?: string; ret: string }) {
+  const fixed = entries.filter((e) => e.period !== 'once'), once = entries.filter((e) => e.period === 'once');
+  const cuentas = (r: { from: string; to: string }) => {
+    const ing = total(entries, 'income', r), fij = total(fixed, 'expense', r), vari = total(once, 'expense', r);
+    const aho = moves.filter((x) => x.note !== AHORRO_INICIAL && x.occurred_on >= r.from && x.occurred_on <= r.to).reduce((a, x) => a + Number(x.amount), 0);
+    return { ing, fij, vari, gas: fij + vari, aho, queda: ing - fij - vari - aho };
+  };
+  const a = cuentas(month), p = cuentas(prev);
+  const saldo = balanceAt(balance, entries, moves, today), saldoPrev = balanceAt(balance, entries, moves, prev.to);
+  // `mejor` dice si que suba es bueno (1), malo (-1) o ninguno (0): solo cambia el color; el signo siempre se ve.
+  const filas: { k: string; now: number | null; before: number | null; mejor: number; cls?: string }[] = [
+    ...(proj ? [] : [{ k: 'Saldo', now: saldo, before: saldoPrev, mejor: 1, cls: 'fin-clave' }]),
+    { k: 'Ingresos', now: a.ing, before: p.ing, mejor: 1 },
+    { k: 'Gastos', now: a.gas, before: p.gas, mejor: -1 },
+    { k: 'Gastos fijos', now: a.fij, before: p.fij, mejor: -1, cls: 'fin-parte' },
+    { k: 'Gastos variables', now: a.vari, before: p.vari, mejor: -1, cls: 'fin-parte' },
+    { k: 'Ahorro', now: a.aho, before: p.aho, mejor: 1 },
+    { k: 'Te queda del mes', now: a.queda, before: p.queda, mejor: 1, cls: 'fin-clave' },
+  ];
+  const v = (n: number | null) => n === null ? <span className="muted">—</span> : <span className={n < 0 ? 'fin-neg' : undefined}>{money(n, cur)}</span>;
+  return (
+    <section className="panel">
+      <div className="panel-head"><h2>Resumen de {mes(month.from)}</h2><span className="label">{proj ?? 'Todo el espacio'}</span></div>
+      <div className="table-wrap"><table className="t keep fin-res">
+        <thead><tr><th>Cuenta</th><th>Este mes</th><th>Mes pasado</th><th>Diferencia</th></tr></thead>
+        <tbody>
+          {filas.map((f) => {
+            const d = f.now === null || f.before === null ? null : f.now - f.before;
+            return (
+              <tr key={f.k} className={f.cls}>
+                <th scope="row">{f.k}</th>
+                <td className="num">{f.k === 'Saldo' && f.now === null ? <span className="muted">Sin anotar</span> : v(f.now)}</td>
+                <td className="num">{v(f.before)}</td>
+                <td className={'num' + (d && f.mejor ? (d * f.mejor > 0 ? ' fin-in' : ' fin-neg') : ' muted')}>{d === null ? '—' : d === 0 ? 'Igual' : `${d > 0 ? '+' : '−'} ${money(Math.abs(d), cur)}`}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table></div>
+      <p className="note">Fijos son los que se repiten; variables, los de una sola vez. El mes cuenta completo, también lo que falta por cobrarse.{!proj && balance ? ` El saldo es lo disponible hoy: parte de ${money(balance.amount, cur)} anotados el ${fmtDate(balance.as_of)}, sin contar lo pendiente ni lo guardado en metas.` : ''}</p>
+      {!proj && (
+        <details className="add">
+          <summary className="link" style={{ fontSize: 14 }}>{balance ? 'Corregir mi saldo' : '+ Anotar con cuánto arranco'}</summary>
+          <form className="fin-saldo" action={setBalance}>
+            <input type="hidden" name="space" value={spaceId} /><input type="hidden" name="currency" value={cur} /><input type="hidden" name="return" value={ret} />
+            <label className="field">Cuánta plata tienes ahora ({cur})<input name="amount" inputMode="decimal" required placeholder="0" /></label>
+            <button className="pill solid" type="submit">Guardar</button>
+          </form>
+          <p className="note">Sin lo que ya tienes en metas de ahorro. Desde este momento, cada ingreso o gasto que anotes lo mueve solo.</p>
+        </details>
+      )}
+    </section>
+  );
+}
+
 function HojaFila({ r }: { r: Entry }) {
   return (
     <div className="hoja-row" role="row">
       <span role="cell" className="hoja-c"><HojaCelda id={r.id} field="concept" value={r.concept} label={`Concepto de ${r.concept}`} /></span>
       <span role="cell" className="hoja-v">
         <HojaCelda id={r.id} field="amount" value={Number(r.amount).toLocaleString('es-CO', { maximumFractionDigits: 2 })} label={`Valor de ${r.concept}`} money />
-        <em className="note">{r.period === 'yearly' ? `anual · ${short(monthlyValue(r), r.currency)} al mes` : r.currency === 'USD' ? 'US$ al mes' : 'al mes'}</em>
+        <em className="note">{r.period === 'yearly' ? `anual · ${short(monthlyValue(r), r.currency)} al mes` : r.currency === 'USD' ? 'US$ al mes' : 'al mes'}{r.ends_on ? ` · hasta ${fmtDate(r.ends_on).split(' ')[1]} ${r.ends_on.slice(0, 4)}` : ''}</em>
       </span>
     </div>
   );
@@ -186,8 +248,8 @@ function Movimientos({ rows, tipo, space, proj, ret, link }: { rows: Entry[]; ti
       </div>
       {list.length > 0 && (
         <div className="stat-row">
-          <div className="stat"><span className="label">Ingresos fijos</span><b className="num">{sums(rows.filter((r) => r.kind === 'income' && r.period === 'monthly' && r.status !== 'cancelled'))}</b><span>al mes</span></div>
-          <div className="stat"><span className="label">Gastos fijos</span><b className="num">{sums(rows.filter((r) => r.kind === 'expense' && r.period === 'monthly' && r.status !== 'cancelled'))}</b><span>al mes</span></div>
+          <div className="stat"><span className="label">Ingresos fijos</span><b className="num">{sums(rows.filter((r) => r.kind === 'income' && r.period === 'monthly' && isFixed(r)))}</b><span>al mes</span></div>
+          <div className="stat"><span className="label">Gastos fijos</span><b className="num">{sums(rows.filter((r) => r.kind === 'expense' && r.period === 'monthly' && isFixed(r)))}</b><span>al mes</span></div>
           <div className="stat"><span className="label">Anuales</span><b className="num">{sums(rows.filter((r) => r.kind === 'expense' && r.period === 'yearly' && r.status !== 'cancelled'))}</b><span>renovaciones</span></div>
           <div className="stat"><span className="label">Por pagar</span><b className="num">{sums(rows.filter((r) => r.status === 'pending'))}</b><span>pendiente</span></div>
         </div>
@@ -196,7 +258,7 @@ function Movimientos({ rows, tipo, space, proj, ret, link }: { rows: Entry[]; ti
         <div className="table-wrap"><table className="t fin-t"><thead><tr><th>Concepto</th><th>Valor</th><th>Tipo</th><th>Estado</th><th>Proyecto</th><th></th></tr></thead><tbody>
           {list.map((f) => (
             <tr key={f.id}>
-              <td><b style={{ fontWeight: 500 }}>{f.concept}</b>{f.note && <div className="note">{f.note}</div>}{(f.charge_day || f.next_charge || f.occurred_on) && <div className="note">{f.charge_day ? `${f.kind === 'income' ? 'Entra' : 'Cobra'} el día ${f.charge_day}` : f.next_charge ? `Renueva el ${fmtDate(f.next_charge)}` : fmtDate(f.occurred_on)}</div>}</td>
+              <td><b style={{ fontWeight: 500 }}>{f.concept}</b>{f.note && <div className="note">{f.note}</div>}{(f.charge_day || f.next_charge || f.occurred_on) && <div className="note">{f.charge_day ? `${f.kind === 'income' ? 'Entra' : 'Cobra'} el día ${f.charge_day}` : f.next_charge ? `Renueva el ${fmtDate(f.next_charge)}` : fmtDate(f.occurred_on)}{f.ends_on ? ` · hasta el ${fmtDate(f.ends_on)} ${f.ends_on.slice(0, 4)}` : ''}</div>}</td>
               <td className={'num ' + (f.kind === 'income' ? 'fin-in' : '')}>{Number(f.amount) ? (f.kind === 'income' ? '+ ' : '') + money(f.amount, f.currency) : 'Gratis'}</td>
               <td className="muted"><span className="fin-kind"><i style={{ background: f.kind === 'income' ? COLOR.income : COLOR.expense }} />{f.kind === 'income' ? 'Ingreso' : 'Gasto'} · {PERIOD[f.period].toLowerCase()}</span></td>
               <td><span className={'tag ' + (f.status === 'pending' ? 'warn' : f.status === 'paid' ? 'ok' : f.status === 'cancelled' ? '' : 'v')}>{f.kind === 'income' && f.status === 'paid' ? 'Recibido' : f.kind === 'income' && f.status === 'pending' ? 'Por recibir' : FIN_STATUS[f.status]}</span></td>
@@ -234,6 +296,90 @@ function Movimientos({ rows, tipo, space, proj, ret, link }: { rows: Entry[]; ti
       </details>
     </>
   );
+}
+
+/* ---------- Tarjetas: cuándo toca pagar y qué meses ya están pagos ---------- */
+function YaPague({ card, month, spaceId, ret, solid }: { card: Card; month: string; spaceId: string; ret: string; solid?: boolean }) {
+  return (
+    <form action={payCard}>
+      <input type="hidden" name="id" value={card.id} /><input type="hidden" name="space" value={spaceId} /><input type="hidden" name="month" value={month} /><input type="hidden" name="return" value={ret} />
+      <button className={'pill mini' + (solid ? ' solid' : '')} type="submit">Ya pagué {mes(month)}</button>
+    </form>
+  );
+}
+
+/** En el resumen, solo las tarjetas atrasadas o que vencen en una semana o menos. */
+function PagosCerca({ cards, payments, spaceId, ret }: { cards: Card[]; payments: CardPayment[]; spaceId: string; ret: string }) {
+  const cerca = cards.map((c) => ({ c, p: proximoPago(c, payments) })).filter((x) => x.p.days <= 7).sort((a, b) => a.p.days - b.p.days);
+  if (!cerca.length) return null;
+  return (
+    <section className="panel fin-cerca" aria-label="Pagos de tarjeta cerca">
+      {cerca.map(({ c, p }) => (
+        <div key={c.id}>
+          <span className={'tag ' + (p.days < 0 ? 'bad' : 'warn')}>{textoPago(p.days)}</span>
+          <b>{c.name}</b>
+          <YaPague card={c} month={p.month} spaceId={spaceId} ret={ret} />
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function Tarjetas({ cards, payments, spaceId, ret }: { cards: Card[]; payments: CardPayment[]; spaceId: string; ret: string }) {
+  const lista = cards.map((c) => ({ c, p: proximoPago(c, payments), last: payments.find((x) => x.card_id === c.id) })).sort((a, b) => a.p.days - b.p.days);
+  return (
+    <>
+      {lista.length ? (
+        <div className="goal-grid">
+          {lista.map(({ c, p, last }) => (
+            <section className="panel" key={c.id}>
+              <div className="panel-head"><h2>{c.name}</h2><span className={'tag ' + (p.days < 0 ? 'bad' : p.days <= 7 ? 'warn' : '')}>{textoPago(p.days)}</span></div>
+              <p className="note">Pago de {mes(p.month)}: {fmtDate(p.due)}. Se paga el día {c.pay_day} de cada mes.</p>
+              <YaPague card={c} month={p.month} spaceId={spaceId} ret={ret} solid={p.days <= 7} />
+              {last && (
+                <div className="inline goal-actions">
+                  <span className="note">Pagaste {mes(last.month)} el {fmtDate(last.paid_on)}</span>
+                  <form action={unpayCard}><input type="hidden" name="id" value={c.id} /><input type="hidden" name="month" value={last.month} /><input type="hidden" name="return" value={ret} /><button className="link" type="submit">Deshacer</button></form>
+                </div>
+              )}
+              <div className="fin-card-pie">
+                <details className="add">
+                  <summary className="link">Editar</summary>
+                  <form className="form" action={updateCard}>
+                    <input type="hidden" name="id" value={c.id} /><input type="hidden" name="return" value={ret} />
+                    <div className="two"><label className="field">Nombre<input name="name" required maxLength={80} defaultValue={c.name} /></label><label className="field">Día de pago<input name="pay_day" type="number" min={1} max={31} required defaultValue={c.pay_day} /></label></div>
+                    <button className="pill mini solid" type="submit" style={{ alignSelf: 'flex-start' }}>Guardar</button>
+                  </form>
+                </details>
+                <DeleteButton action={deleteCard} fields={{ id: c.id, return: ret }} what={`la tarjeta «${c.name}»`} detail="También se borran sus pagos marcados y dejan de llegar los avisos." />
+              </div>
+            </section>
+          ))}
+        </div>
+      ) : <Empty>Agrega tu tarjeta con su día de pago y Órbita te avisa antes de que se venza.</Empty>}
+      <p className="note">Los avisos llegan a Órbita y al celular a las 7:00: 7, 5, 3 y 1 día antes, el mismo día y cada día de atraso hasta que marques el pago. Marcarlo no anota un gasto, para no contar dos veces lo que compraste. <Link className="link" href="/notificaciones">Elegir por dónde llegan</Link></p>
+      <details className="panel add" open={!cards.length}>
+        <summary className="link" style={{ fontSize: 14 }}>+ Agregar tarjeta</summary>
+        <form className="form" action={createCard}>
+          <input type="hidden" name="space" value={spaceId} /><input type="hidden" name="return" value={ret} />
+          <div className="two"><label className="field">Nombre<input name="name" required maxLength={80} placeholder="Ej.: Visa del banco" /></label><label className="field">Día límite de pago<input name="pay_day" type="number" min={1} max={31} required placeholder="Del 1 al 31" /></label></div>
+          <p className="note">Si el mes es más corto, cuenta su último día.</p>
+          <button className="pill solid" type="submit" style={{ alignSelf: 'flex-start' }}>Guardar tarjeta</button>
+        </form>
+      </details>
+    </>
+  );
+}
+
+/* ---------- Simulador de cuotas ---------- */
+function Simulador({ rows, goals, moves, balances, space }: { rows: Entry[]; goals: Goal[]; moves: Move[]; balances: Balance[]; space: string }) {
+  const today = todayISO();
+  const porMoneda = ['COP', 'USD'].map((cur) => {
+    const es = rows.filter((r) => r.currency === cur), ids = new Set(goals.filter((g) => g.currency === cur).map((g) => g.id));
+    const fijo = (k: Entry['kind']) => es.filter((r) => r.kind === k).reduce((a, r) => a + monthlyValue(r), 0);
+    return [cur, { ingresos: fijo('income'), gastos: fijo('expense') }, balanceAt(balances.find((b) => b.currency === cur), es, moves.filter((m) => ids.has(m.goal_id)), today)] as const;
+  });
+  return <SimuladorCuotas space={space} ret={`/finanzas?espacio=${space}&vista=cuotas`} today={today} currency={rows.length ? mainCurrency(rows, goals) : 'COP'} libre={Object.fromEntries(porMoneda.map(([c, l]) => [c, l]))} saldo={Object.fromEntries(porMoneda.map(([c, , s]) => [c, s]))} />;
 }
 
 /* ---------- Ahorro: metas, aportes y retiros ---------- */
