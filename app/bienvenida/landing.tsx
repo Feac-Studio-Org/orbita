@@ -2,17 +2,21 @@
 import { useEffect, useRef, useState } from 'react';
 
 const MODULES = [
-  { k: 'proyectos', t: 'Proyectos', d: 'Tablero, backlog y épicas por proyecto. Arrastras una tarjeta y el estado cambia; cada tarea guarda su historial, subtareas y comentarios.', b: ['Claves propias (GG-12)', 'Línea del tiempo de cambios', 'Visibilidad por proyecto'],
+  { k: 'proyectos', t: 'Proyectos', d: 'Tablero, backlog, épicas y sprints por proyecto, ordenados en carpetas. Arrastras una tarjeta y el estado cambia; cada tarea guarda su historial, subtareas y comentarios.', b: ['Sprints con meta y fechas', 'Carpetas y orden a mano', 'Visibilidad por proyecto'],
     i: <><rect x="3" y="4" width="5" height="16" rx="1.5" /><rect x="10" y="4" width="5" height="10" rx="1.5" /><rect x="17" y="4" width="4" height="13" rx="1.5" /></> },
   { k: 'documentos', t: 'Documentos', d: 'La documentación técnica vive junto a su proyecto, en Markdown, con versiones guardadas cada vez que alguien la cambia.', b: ['Páginas por proyecto', 'Versiones automáticas', 'Búsqueda global'],
     i: <><path d="M6 3h8l4 4v14H6Z" /><path d="M14 3v4h4M9 12h6M9 16h6" /></> },
-  { k: 'calendario', t: 'Calendario', d: 'Tu semana con clases, bloques y vencimientos. Conecta Google Calendar y crea bloques que se repiten en los dos lados.', b: ['Google Calendar', 'Bloques semanales', 'Cruces a la vista'],
+  { k: 'calendario', t: 'Calendario', d: 'Tu semana con clases, bloques, eventos y vencimientos. Conecta Google Calendar y crea bloques que se repiten en los dos lados.', b: ['Google Calendar', 'Bloques semanales', 'App aparte para Android'],
     i: <><rect x="3" y="5" width="18" height="16" rx="2.5" /><path d="M3 10h18M8 3v4M16 3v4" /></> },
-  { k: 'finanzas', t: 'Finanzas', d: 'Cada espacio lleva sus cuentas aparte. Tus gastos personales no se mezclan con los del equipo ni con los de un espacio donde eres socio.', b: ['Por espacio y por proyecto', 'Suscripciones con aviso', 'COP y USD'],
+  { k: 'habitos', t: 'Tareas y hábitos', d: 'Tus pendientes personales por listas y lo que quieres volver costumbre. Se marcan cada día, solo o en grupo, y ves tu constancia.', b: ['Listas con plazo y recordatorio', 'Hábitos en grupo', 'Racha y semana completa'],
+    i: <><rect x="3" y="4" width="18" height="17" rx="3" /><path d="m8 12.5 3 3 5.5-6" /></> },
+  { k: 'metas', t: 'Metas y revisión', d: 'Metas con fecha y avance, notas por carpetas y una revisión que compara lo que programaste con lo que cumpliste.', b: ['Metas con número o con tareas', 'Notas con formato', 'Revisión por día, semana o rango'],
+    i: <><path d="M5 21V4M5 4h12l-2.5 4L17 12H5" /></> },
+  { k: 'finanzas', t: 'Finanzas', d: 'Ingresos, gastos fijos y variables, presupuesto y metas de ahorro. Cada espacio lleva sus cuentas aparte: lo personal no se mezcla con lo del equipo.', b: ['Este mes contra el pasado', 'Aviso antes de pagar la tarjeta', 'Simulador de cuotas'],
     i: <><rect x="3" y="6" width="18" height="13" rx="2.5" /><path d="M3 10h18M16 15h2" /></> },
-  { k: 'mensajes', t: 'Mensajes y llamadas', d: 'Canales por espacio y proyecto, en tiempo real, con llamadas de voz, video y pantalla compartida a un toque.', b: ['Canales privados por proyecto', 'Llamadas sin instalar nada', 'Avisos en el celular'],
+  { k: 'mensajes', t: 'Mensajes y llamadas', d: 'Mensajes directos y canales por espacio y proyecto, en tiempo real, con llamadas de voz, video y pantalla compartida a un toque.', b: ['Directos y por proyecto', 'Llamadas desde el navegador', 'Avisos en el celular'],
     i: <><path d="M4 5h16v11H9l-5 4Z" /><path d="M8 10h8" /></> },
-  { k: 'bandeja', t: 'Bandeja de correo', d: 'Los correos de tus cuentas de trabajo, estudio y personales en un solo lugar, con filtros por cuenta, carpeta y proyecto. Un correo se vuelve tarea con un toque.', b: ['Zoho, Gmail e IMAP', 'Reglas que asignan proyecto', 'Solo lectura'],
+  { k: 'bandeja', t: 'Bandeja de correo', d: 'Los correos de tus cuentas de trabajo, estudio y personales en un solo lugar, completos y con sus adjuntos. Un correo se vuelve tarea con un toque.', b: ['Gmail, Outlook, Zoho e IMAP', 'Se revisa cada 15 minutos', 'Solo lectura'],
     i: <><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m4 7 8 6 8-6" /></> },
   { k: 'asistente', t: 'Tu IA, conectada', d: 'Órbita no tiene un chat de IA propio: se conecta a la que ya usas por MCP. Tú le hablas en su app, con texto o voz, y ella registra avances, crea tareas y te cuenta tu día en Órbita.', b: ['Claude, ChatGPT y otras', 'Permisos por espacio', 'Registro de todo lo que hace'],
     i: <><path d="M9 3v4M15 3v4M7 7h10v4a5 5 0 0 1-10 0Z" /><path d="M12 16v5" /></> },
@@ -20,10 +24,10 @@ const MODULES = [
 
 const WHO = [
   { k: 'Vida personal', t: 'Tu día, organizado', d: 'Tu horario de clases y rutinas, lo que estudias, tus metas y tus gastos, en un espacio que solo ves tú.',
-    b: ['Horario semanal con Google Calendar', 'Bases propias: materias, hábitos, lecturas', 'Gastos y suscripciones personales'],
+    b: ['Horario semanal con Google Calendar', 'Tareas, hábitos, metas y notas', 'Ingresos, gastos, ahorro y tarjetas'],
     i: <><circle cx="12" cy="8" r="3.5" /><path d="M5 20c1-3.6 3.8-5.5 7-5.5s6 1.9 7 5.5" /></> },
   { k: 'Tu empresa', t: 'Tus proyectos, dirigidos', d: 'Cada producto con su tablero, backlog, épicas y documentación técnica. Ves el avance de todo el portafolio de un vistazo.',
-    b: ['Tableros y épicas por proyecto', 'Documentación con historial de versiones', 'Portafolio con avance, ritmo y gasto'],
+    b: ['Tableros, épicas y sprints por proyecto', 'Documentación con historial de versiones', 'Portafolio con avance, ritmo y gasto'],
     i: <><rect x="3" y="7" width="18" height="13" rx="2.5" /><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18" /></> },
   { k: 'Equipos y socios', t: 'Los proyectos de otros', d: 'Participa en proyectos donde no eres dueño: ves solo lo que te toca, conversas con el equipo y llevas tus cuentas aparte.',
     b: ['Roles: dueño, socio, miembro e invitado', 'Acceso por proyecto, no por todo', 'Mensajes y llamadas por canal'],
@@ -36,6 +40,7 @@ const WHY: [string, string][] = [
   ['Horario en el calendario', 'Calendario conectado a tus tareas'],
   ['Cuentas en una hoja de cálculo', 'Finanzas por espacio y proyecto'],
   ['Conversaciones en el chat', 'Canales y llamadas por proyecto'],
+  ['Correos en tres bandejas', 'Todas tus cuentas en una sola'],
 ];
 
 const POINTS: [string, string][] = [
@@ -46,15 +51,28 @@ const POINTS: [string, string][] = [
 ];
 
 const FEATS = [
-  { t: 'Gestión de proyectos', b: ['Tablero arrastrable con filtros', 'Backlog agrupado por épica', 'Subtareas, comentarios e historial', 'Prioridades, fechas y responsables'] },
+  { t: 'Gestión de proyectos', b: ['Tablero arrastrable con filtros', 'Backlog, épicas y sprints', 'Subtareas, comentarios e historial', 'Carpetas y orden a mano'] },
   { t: 'Documentación', b: ['Páginas en Markdown por proyecto', 'Versiones guardadas en cada cambio', 'Búsqueda en todo el sistema', 'Importada desde otras herramientas'] },
-  { t: 'Calendario', b: ['Vista semanal de bloques y clases', 'Sincronía con Google Calendar', 'Vencimientos de tareas a la vista', 'Recordatorios cada mañana'] },
-  { t: 'Finanzas', b: ['Gastos únicos y suscripciones', 'Separadas por espacio y proyecto', 'Aviso antes de cada cobro', 'Pesos y dólares'] },
-  { t: 'Mensajes y llamadas', b: ['Canales por espacio y proyecto', 'Mensajes en tiempo real', 'Llamadas de voz, video y pantalla', 'Sin instalar nada'] },
+  { t: 'Tareas personales', b: ['Listas propias, aparte de los proyectos', 'Plazo, hora y recordatorio', 'Pasos dentro de cada tarea', 'Visibles en el calendario'] },
+  { t: 'Hábitos y metas', b: ['Hábitos propios o en grupo', 'Racha y constancia por semana', 'Metas con fecha y avance', 'Revisión de lo programado y lo cumplido'] },
+  { t: 'Calendario', b: ['Vista semanal de bloques y clases', 'Sincronía con Google Calendar', 'Vencimientos de tareas a la vista', 'Órbita Calendario, app aparte'] },
+  { t: 'Notas y bases propias', b: ['Notas con formato y por carpetas', 'Tablas a la medida: materias, lecturas', 'Cada módulo se activa o se oculta', 'Ocultarlo no borra nada'] },
+  { t: 'Finanzas', b: ['Ingresos, gastos fijos y variables', 'Presupuesto y metas de ahorro', 'Tarjetas con aviso de pago', 'Simulador de compras a cuotas'] },
+  { t: 'Bandeja de correo', b: ['Gmail, Outlook, Zoho e IMAP', 'Correos completos, con adjuntos', 'Reglas que asignan proyecto', 'Tareas desde un correo'] },
+  { t: 'Mensajes y llamadas', b: ['Directos y canales por proyecto', 'Mensajes en tiempo real', 'Voz, video y pantalla compartida', 'Avisos en el celular'] },
   { t: 'Portafolio', b: ['Avance por proyecto', 'Tareas cerradas por semana', 'Carga de cada persona', 'Gasto mensual del espacio'] },
-  { t: 'Bandeja de correo', b: ['Trabajo, estudio y personal juntos', 'Filtros por cuenta, carpeta y proyecto', 'Reglas que asignan proyecto', 'Tareas desde un correo'] },
   { t: 'Asistente por MCP', b: ['Claude, ChatGPT y otras IA', 'Le hablas en su app; ella actúa en Órbita', 'Permisos por espacio', 'Registro de todo lo que hace'] },
   { t: 'Apps y respaldo', b: ['Windows, Mac, Linux y Android', 'Modo sin conexión en el celular', 'Copia en Google Drive', 'Tú eliges qué se respalda'] },
+];
+
+/* Pantallas reales de Órbita, con datos de ejemplo. */
+const VISTAS = [
+  { k: 'inicio', t: 'Empiezas por tu día', d: 'Tareas, hábitos, horario y lo que vence pronto, en una sola pantalla.' },
+  { k: 'tablero', t: 'Cada proyecto en su tablero', d: 'Lo que falta, lo que está en curso y lo que ya quedó, con responsable y fecha.' },
+  { k: 'docs', t: 'Con su documentación al lado', d: 'Lo que se decidió queda escrito en el mismo proyecto, versión por versión.' },
+  { k: 'calendario', t: 'La semana completa', d: 'Clases, trabajo, rutinas y fechas de entrega, sin cambiar de aplicación.' },
+  { k: 'habitos', t: 'Lo que quieres volver costumbre', d: 'Marcas cada día y ves la semana entera.' },
+  { k: 'finanzas', t: 'Y tus cuentas claras', d: 'Cuánto entró, cuánto salió y cuánto queda, comparado con el mes pasado.' },
 ];
 
 function Icon({ children, size = 22 }: { children: React.ReactNode; size?: number }) {
@@ -178,6 +196,49 @@ function System() {
   );
 }
 
+/* ---------- Por dentro: la ventana cambia de pantalla al bajar ---------- */
+function Inside() {
+  const stage = useRef<HTMLElement>(null);
+  const [active, setActive] = useState(0);
+  useEffect(() => {
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const el = stage.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const p = Math.min(0.999, Math.max(0, -r.top / (r.height - innerHeight)));
+      setActive(Math.floor(p * VISTAS.length));
+      // La ventana llega acostada y se endereza al quedar fija.
+      el.style.setProperty('--e', Math.min(1, Math.max(0, 1 - r.top / innerHeight)).toFixed(3));
+    };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
+    update();
+    addEventListener('scroll', onScroll, { passive: true });
+    addEventListener('resize', onScroll);
+    return () => { removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll); cancelAnimationFrame(raf); };
+  }, []);
+  return (
+    <section className="inside" ref={stage} id="por-dentro" aria-label="Órbita por dentro">
+      <div className="inside-pin">
+        <div className="inside-copy">
+          <span className="eyebrow">Por dentro</span>
+          <h2>Así se ve <span className="serif">un día en Órbita</span></h2>
+          <ol>
+            {VISTAS.map((v, i) => <li key={v.k} data-on={i === active}><b>{v.t}</b><div><p>{v.d}</p></div></li>)}
+          </ol>
+        </div>
+        <div className="inside-win">
+          <div className="inside-bar" aria-hidden="true"><i /><i /><i /><span>orbita.feac.app</span></div>
+          <div className="inside-shots">
+            {VISTAS.map((v, i) => <img key={v.k} src={`/bienvenida/${v.k}.webp`} alt={`Órbita: ${v.t}`} loading="lazy" decoding="async" data-pos={i === active ? 'on' : i < active ? 'antes' : 'luego'} />)}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /* ---------- Aparición en arco al entrar en pantalla ---------- */
 function useReveal() {
   useEffect(() => {
@@ -188,10 +249,10 @@ function useReveal() {
   }, []);
 }
 
-function Phone({ children, tilt = 0 }: { children: React.ReactNode; tilt?: number }) {
+function Phone({ src, alt, tilt = 0 }: { src: string; alt: string; tilt?: number }) {
   return (
     <div className="phone" style={{ ['--tilt' as string]: `${tilt}deg` }}>
-      <div className="phone-screen"><div className="phone-notch" />{children}</div>
+      <img src={src} alt={alt} loading="lazy" decoding="async" width={600} height={1298} />
     </div>
   );
 }
@@ -214,6 +275,7 @@ export function Landing() {
         <nav>
           <a href="#para-quien">Para quién</a>
           <a href="#por-que">Por qué</a>
+          <a href="#por-dentro">Por dentro</a>
           <a href="#funciones">Funciones</a>
           <a href="#ia">Tu IA</a>
           <a href="#movil">Celular</a>
@@ -227,7 +289,7 @@ export function Landing() {
           <div className="hero-copy">
             <span className="eyebrow reveal">Un producto de FEAC Estudio</span>
             <h1 className="reveal">Tu vida, tu trabajo<br />y tus equipos, en <span className="serif">órbita</span>.</h1>
-            <p className="reveal">Órbita es un solo lugar para organizar tu vida personal, dirigir los proyectos de tu empresa y trabajar en los proyectos de otros. Tareas, documentación, calendario, finanzas, mensajes con llamadas y la IA que ya usas, conectados entre sí. En el computador y en el celular.</p>
+            <p className="reveal">Órbita es un solo lugar para organizar tu vida personal, dirigir los proyectos de tu empresa y trabajar en los proyectos de otros. Tareas, hábitos, documentación, calendario, finanzas, correo, mensajes con llamadas y la IA que ya usas, conectados entre sí. En el computador y en el celular.</p>
             <div className="hero-cta reveal">
               <a className="btn solid" href="/login?modo=registro">Crear mi cuenta</a>
               <a className="btn ghost" href="/descargar">Descargar la app</a>
@@ -266,7 +328,7 @@ export function Landing() {
         <section className="why" id="por-que">
           <div className="sec-head">
             <span className="eyebrow reveal">Por qué Órbita</span>
-            <h2 className="reveal">Deja de saltar <span className="serif">entre cinco apps</span></h2>
+            <h2 className="reveal">Deja de saltar <span className="serif">entre seis apps</span></h2>
             <p className="reveal">Las tareas en una herramienta, los documentos en otra, el horario en otra y las conversaciones en el chat. Nada se habla entre sí y la información se pierde. En Órbita todo vive conectado.</p>
           </div>
           <div className="why-grid">
@@ -284,6 +346,8 @@ export function Landing() {
         </section>
 
         <System />
+
+        <Inside />
 
         {/* Funciones */}
         <section className="feats" id="funciones">
@@ -352,28 +416,13 @@ export function Landing() {
         {/* Celular */}
         <section className="mobile" id="movil">
           <div className="mobile-art reveal">
-            <Phone tilt={-8}>
-              <div className="ps-head"><small>VIERNES</small><b>Buenas tardes, <em>Ana.</em></b></div>
-              <div className="ps-days">{['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((d, i) => <span key={i} className={i === 4 ? 'on' : ''}>{d}<b>{19 + i}</b></span>)}</div>
-              <div className="ps-card"><small>Hoy</small>
-                {[['Inglés', '10:00', 'v'], ['Revisión de diseño', '15:00', 'g'], ['Clase de estadística', '18:30', 'r']].map(([t, h, c]) => <div key={t} className={'ps-row ' + c}><i /><span>{t}<small>{h}</small></span></div>)}
-              </div>
-              <div className="ps-card"><small>Vence pronto</small>
-                {['Enviar propuesta al cliente', 'Probar pagos en sandbox'].map((t) => <div key={t} className="ps-task"><i />{t}</div>)}
-              </div>
-            </Phone>
-            <Phone tilt={6}>
-              <div className="ps-head"><small>TU IA, CONECTADA</small><b>Asistente</b></div>
-              <div className="ps-card"><small>IAs conectadas</small>{['Claude · conectada', 'ChatGPT · conectada'].map((t) => <div key={t} className="ps-task done"><i />{t}</div>)}</div>
-              <div className="ps-card"><small>Lo que hizo tu IA</small>
-                {['APP-14 pasó a Hecho', 'Creó APP-15: pruebas', 'Anotó gasto: dominio'].map((t) => <div key={t} className="ps-task done"><i />{t}</div>)}
-              </div>
-            </Phone>
+            <Phone tilt={-8} src="/bienvenida/inicio-cel.webp" alt="El día en Órbita, en el celular" />
+            <Phone tilt={6} src="/bienvenida/finanzas-cel.webp" alt="Finanzas de Órbita en el celular" />
           </div>
           <div className="mobile-copy">
             <span className="eyebrow reveal">En el celular</span>
             <h2 className="reveal">Tu órbita, <span className="serif">en el bolsillo</span></h2>
-            <p className="reveal">Tu día, tus espacios, mensajes con llamadas, tareas que se crean en segundos y funcionan sin señal. Los avisos te llegan al momento.</p>
+            <p className="reveal">Tu día, tus hábitos, tus cuentas y tus proyectos, con tareas que se crean en segundos y funcionan sin señal. Los avisos te llegan al momento.</p>
             <ul className="checks reveal">
               <li>Crea espacios, proyectos e invita a tu equipo</li>
               <li>Captura rápida, con dictado por voz</li>
