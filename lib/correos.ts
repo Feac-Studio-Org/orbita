@@ -59,10 +59,11 @@ const encabezado = (s: string) => `=?UTF-8?B?${b64(s)}?=`;
 const lineas = (s: string) => s.replace(/(.{76})/g, '$1\r\n');
 const limpio = (s: string) => String(s).replace(/[\r\n]/g, '');
 
-export function mensaje({ de, para, asunto, texto, html }: { de: string; para: string; asunto: string; texto: string; html: string }) {
+/** `de` es solo la dirección; `nombre` es lo que ve quien lo recibe. Un From mal formado hace que Gmail no firme el correo y lo bloquee. */
+export function mensaje({ de, nombre = ESTUDIO.nombre, para, asunto, texto, html }: { de: string; nombre?: string; para: string; asunto: string; texto: string; html: string }) {
   const borde = `feac${crypto.randomBytes(12).toString('hex')}`;
   return [
-    `From: ${encabezado(ESTUDIO.nombre)} <${limpio(de)}>`,
+    `From: ${encabezado(nombre)} <${limpio(de)}>`,
     `To: <${limpio(para)}>`,
     `Subject: ${encabezado(asunto)}`,
     `Date: ${new Date().toUTCString().replace('GMT', '+0000')}`,
