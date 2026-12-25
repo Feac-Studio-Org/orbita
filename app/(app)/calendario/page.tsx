@@ -94,6 +94,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
   const H = (E - S) * PX;
   const label = (iso: string) => { const [, m, d] = iso.split('-'); return `${+d} ${MES[+m - 1]}`; };
 
+  const hayUao = (blocks ?? []).some((b) => b.tag === 'UAO');
   return (
     <>
       <ViewHead label={conn ? `Conectado con Google Calendar · ${conn.google_email}` : 'Tu horario semanal'} title="Semana" text="Tu horario de Órbita y, si lo conectas, tus eventos de Google Calendar en una sola vista.">
@@ -167,8 +168,8 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
       </section>}
 
       <div className="legend">
-        <span><i style={{ background: 'rgba(236,111,134,.5)' }} />Universidad del Valle</span>
-        <span><i style={{ background: 'rgba(207,175,110,.5)' }} />Autónoma de Occidente</span>
+        <span><i style={{ background: 'rgba(236,111,134,.5)' }} />Clases</span>
+        {hayUao && <span><i style={{ background: 'rgba(207,175,110,.5)' }} />Clases UAO</span>}
         <span><i style={{ background: 'rgba(157,78,221,.5)' }} />Estudio</span>
         <span><i style={{ background: 'rgba(76,195,138,.5)' }} />Revisión</span>
         <span><i style={{ background: '#221e2a' }} />Rutina</span>
