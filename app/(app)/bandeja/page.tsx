@@ -4,7 +4,7 @@ import { ViewHead } from '@/components/bits';
 import { BandejaSync } from '@/components/bandeja-sync';
 import { CorreoCuerpo } from '@/components/correo-cuerpo';
 import { asignarProyecto, tareaDesdeCorreo } from '@/lib/bandeja/actions';
-import { ETIQUETAS, PROVEEDOR, type Cuenta } from '@/lib/bandeja/tipos';
+import { ETIQUETAS, PROVEEDOR, PUEDE_ENVIAR, type Cuenta } from '@/lib/bandeja/tipos';
 import { MES } from '@/lib/format';
 
 export const metadata = { title: 'Bandeja' };
@@ -124,7 +124,7 @@ export default async function Bandeja({ searchParams }: { searchParams: Promise<
             <section className="panel">
               {c?.can_send && <Link className="pill solid" href={`/bandeja/redactar?responder=${sel.id}`}>Responder</Link>}
               {sel.web_url && <a className={c?.can_send ? 'pill' : 'pill solid'} href={sel.web_url} target="_blank" rel="noopener noreferrer">{enSuPagina}</a>}
-              {!c?.can_send && <p className="note">Esta cuenta solo lee: para responder, abre el correo en su página{c && (c.provider === 'zoho' || c.provider === 'google') ? <> o <Link className="link" href="/bandeja/cuentas">activa el envío</Link></> : ''}.</p>}
+              {!c?.can_send && <p className="note">Esta cuenta solo lee: para responder, abre el correo en su página{c && PUEDE_ENVIAR(c) ? <> o <Link className="link" href="/bandeja/cuentas">activa el envío</Link></> : ''}.</p>}
             </section>
             <section className="panel">
               <div className="panel-head"><h2>Proyecto</h2>{p && !sel.project_manual && <span className="tag v">por regla</span>}</div>

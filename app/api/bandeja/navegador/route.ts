@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { PUEDE_ENVIAR, urlPermiso, type ProveedorOAuth } from '@/lib/bandeja/oauth';
+import { PIDE_ENVIO, urlPermiso, type ProveedorOAuth } from '@/lib/bandeja/oauth';
 import { origenPublico } from '@/lib/origen';
 import { paginaNavegador } from '@/lib/bandeja/pagina';
 
@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
   const { data } = pase ? await supabase.rpc('bandeja_pase_ver', { p_pase: pase }) : { data: null };
   const que = data as { proveedor: ProveedorOAuth; etiqueta: string; enviar?: boolean } | null;
   if (!que) return paginaNavegador(false, 'La conexión venció. Vuelve a Órbita y toca Conectar otra vez.');
-  const enviar = !!que.enviar && PUEDE_ENVIAR(que.proveedor);
+  const enviar = !!que.enviar && PIDE_ENVIO(que.proveedor);
   const state = randomBytes(24).toString('hex');
   const vuelta = `${origenPublico(request.headers, request.nextUrl.origin)}/api/bandeja/vuelta`;
   const res = NextResponse.redirect(urlPermiso(que.proveedor, vuelta, state, enviar));

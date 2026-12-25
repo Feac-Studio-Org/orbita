@@ -5,6 +5,7 @@ import { zohoConectar } from '@/lib/bandeja/zoho';
 import { outlookConectar } from '@/lib/bandeja/outlook';
 import { cifrar } from '@/lib/bandeja/cifrado';
 import { guardarCuenta } from '@/lib/bandeja/cuentas';
+import { PUEDE_ENVIAR } from '@/lib/bandeja/tipos';
 import { GMAIL_ENVIO } from '@/lib/bandeja/gmail';
 import { NOMBRE_OAUTH, proveedorOAuth, type ProveedorOAuth } from '@/lib/bandeja/oauth';
 import { paginaNavegador } from '@/lib/bandeja/pagina';
@@ -21,7 +22,7 @@ async function obtenerCuenta(proveedor: ProveedorOAuth, request: NextRequest, en
     if (!t.refresh_token) throw new Error('Google no entregó acceso permanente. Quita Órbita en myaccount.google.com/permissions e intenta de nuevo.');
     if (!t.scope.includes('gmail.readonly')) throw new Error('Falta marcar el permiso para leer el correo. Intenta de nuevo y acepta todos los permisos.');
     // Google deja desmarcar permisos uno por uno: cuenta lo que de verdad se aceptó.
-    const envia = t.scope.split(' ').includes(GMAIL_ENVIO);
+    const envia = t.scope.split(' ').includes(GMAIL_ENVIO) && PUEDE_ENVIAR({ provider: 'google', email: t.email });
     if (enviar && !envia) throw new Error('Falta marcar el permiso para enviar. Intenta de nuevo y acepta todos los permisos.');
     return { email: t.email.toLowerCase(), secreto: cifrar({ refresh_token: t.refresh_token }), envia };
   }
@@ -30,7 +31,7 @@ async function obtenerCuenta(proveedor: ProveedorOAuth, request: NextRequest, en
     return { email: o.email, secreto: cifrar(o.secreto), envia: false };
   }
   const z = await zohoConectar(code, vuelta, url.searchParams.get('accounts-server'));
-  return { email: z.email, secreto: cifrar(z.secreto), envia: enviar };
+  return { email: z.email, secreto: cifrar(z.secreto), envia: enviar && PUEDE_ENVIAR({ provider: 'zoho', email: z.email }) };
 }
 
 /** Vuelta de Zoho, Google o Microsoft después de dar permiso. Guarda la cuenta con su llave cifrada. */

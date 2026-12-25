@@ -22,7 +22,7 @@ export default function Privacidad() {
       </ul>
 
       <h2>Datos de Google</h2>
-      <p>Órbita pide a Google solo los permisos necesarios: leer el correo (gmail.readonly) para mostrarlo en tu Bandeja; enviar correo (gmail.send), solo si activas el envío en esa cuenta y solo los correos que revisas y apruebas uno por uno; ver y crear eventos de tu calendario, y acceder solo a los archivos de Drive que crea Órbita (drive.file).</p>
+      <p>Órbita pide a Google solo los permisos necesarios: leer el correo (gmail.readonly) para mostrarlo en tu Bandeja, ver y crear eventos de tu calendario, y acceder solo a los archivos de Drive que crea Órbita (drive.file).</p>
       <p>El uso y la transferencia a cualquier otra aplicación de la información recibida de las APIs de Google cumplen la <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noreferrer">Política de datos de usuario de los servicios de API de Google</a>, incluidos los requisitos de Uso limitado. En concreto:</p>
       <ul>
         <li>Los datos de Google se usan solo para mostrarte tu información dentro de Órbita.</li>

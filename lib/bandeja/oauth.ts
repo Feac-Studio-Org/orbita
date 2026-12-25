@@ -8,8 +8,8 @@ import { zohoAuthUrl, zohoConfigurado } from './zoho';
 export type ProveedorOAuth = 'zoho' | 'google' | 'microsoft';
 export const NOMBRE_OAUTH: Record<ProveedorOAuth, string> = { zoho: 'Zoho Mail', google: 'Gmail', microsoft: 'Outlook' };
 
-/** Proveedores desde los que Órbita sabe enviar. */
-export const PUEDE_ENVIAR = (p: string) => p === 'zoho' || p === 'google';
+/** Proveedores a los que se les puede pedir permiso para enviar. Qué cuenta envía lo decide PUEDE_ENVIAR (tipos.ts). */
+export const PIDE_ENVIO = (p: string) => p === 'zoho';
 
 export const proveedorOAuth = (v: string | null | undefined): ProveedorOAuth => (v === 'google' || v === 'microsoft' ? v : 'zoho');
 

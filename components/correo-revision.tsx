@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { BotonEnviar } from './boton-enviar';
 import { DeleteButton } from './delete-button';
 import { borrarBorrador, enviarRevisado, resolverBorrador } from '@/lib/bandeja/actions';
-import { PROVEEDOR, type Borrador, type Cuenta } from '@/lib/bandeja/tipos';
+import { PROVEEDOR, PUEDE_ENVIAR, type Borrador, type Cuenta } from '@/lib/bandeja/tipos';
 
 const fecha = (iso: string) => new Date(iso).toLocaleString('es-CO', { timeZone: 'America/Bogota', dateStyle: 'full', timeStyle: 'short' });
 
@@ -24,7 +24,7 @@ export function BorradorRevision({ b, cuenta, ahora }: { b: Borrador; cuenta: Pi
             {b.origin === 'assistant' && <p className="note"><b>Lo escribió tu IA.</b> Comprueba a quién va y qué dice.</p>}
             {b.status === 'failed' && <p className="err" role="alert">No salió. {b.error}</p>}
             {!cuenta.can_send
-              ? <><p className="note">{cuenta.email} solo lee por ahora.</p><Link className="pill solid" href="/bandeja/cuentas">Activar el envío</Link></>
+              ? <><p className="note">{cuenta.email} solo lee.{PUEDE_ENVIAR(cuenta) ? '' : ' Elige otra cuenta para enviarlo, o cópialo y envíalo desde su página.'}</p>{PUEDE_ENVIAR(cuenta) && <Link className="pill solid" href="/bandeja/cuentas">Activar el envío</Link>}</>
               : listo
                 ? <form className="form" action={enviarRevisado}><input type="hidden" name="id" value={b.id} /><input type="hidden" name="version" value={b.version} /><BotonEnviar texto="Enviar ahora" ocupado="Enviando…" /></form>
                 : <p className="note">Completa el destinatario y el mensaje para poder enviarlo.</p>}

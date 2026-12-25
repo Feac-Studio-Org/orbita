@@ -31,6 +31,9 @@ export type Contenido = {
 /** Un correo listo para salir. `responde` es el id, en su cuenta, del correo que contesta. */
 export type Salida = { de: string; para: string; cc: string; asunto: string; cuerpo: string; responde: string | null };
 
+/** Por decisión de Franed (ORB-46), por ahora solo se envía desde franed@feac.app. Gmail está listo, pero apagado. */
+export const PUEDE_ENVIAR = (c: { provider: string; email: string }) => c.provider === 'zoho' && c.email.toLowerCase() === 'franed@feac.app';
+
 /** Se sabe con certeza que el correo no salió. Cualquier otro error al enviar deja la duda. */
 export class NoSalio extends Error {}
 

@@ -4,7 +4,7 @@ import { googleConfigured } from '@/lib/google';
 import { zohoConfigurado } from '@/lib/bandeja/zoho';
 import { bandejaConfigurada } from '@/lib/bandeja/cifrado';
 import { ETIQUETAS } from '@/lib/bandeja/tipos';
-import { oauthConfigurado, proveedorOAuth, PUEDE_ENVIAR, urlPermiso } from '@/lib/bandeja/oauth';
+import { oauthConfigurado, proveedorOAuth, PIDE_ENVIO, urlPermiso } from '@/lib/bandeja/oauth';
 import { createClient } from '@/lib/supabase/server';
 import { origenPublico } from '@/lib/origen';
 
@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
   const q = request.nextUrl.searchParams;
   const proveedor = proveedorOAuth(q.get('proveedor'));
   const etiqueta = ETIQUETAS.some(([k]) => k === q.get('etiqueta')) ? q.get('etiqueta')! : 'personal';
-  const enviar = q.get('enviar') === '1' && PUEDE_ENVIAR(proveedor);
+  const enviar = q.get('enviar') === '1' && PIDE_ENVIO(proveedor);
   const back = new URL('/bandeja/cuentas', request.url);
   const fail = (m: string) => { back.searchParams.set('error', m); return NextResponse.redirect(back); };
   if (!bandejaConfigurada()) return fail('Falta configurar BANDEJA_CLAVE en el servidor.');

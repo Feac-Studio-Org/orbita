@@ -2,7 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { cifrar, descifrar } from './cifrado';
 import { gmailEnviar } from './gmail';
-import { NoSalio, type Salida } from './tipos';
+import { NoSalio, PUEDE_ENVIAR, type Salida } from './tipos';
 import { zohoEnviar } from './zoho';
 
 type Tomado = Salida & { cuenta: string; proveedor: string };
@@ -19,7 +19,7 @@ export async function enviarBorrador(supabase: SupabaseClient, id: string, versi
   try {
     const { data: llave } = await supabase.rpc('mail_get_secret', { p_account: c.cuenta });
     if (!llave) throw new NoSalio('No se encontró la llave de esta cuenta. Conéctala de nuevo.');
-    if (c.proveedor !== 'zoho' && c.proveedor !== 'google') throw new NoSalio('Desde esta cuenta todavía no se puede enviar.');
+    if (!PUEDE_ENVIAR({ provider: c.proveedor, email: c.de })) throw new NoSalio('Desde esta cuenta todavía no se puede enviar.');
     const guardar = async (s: object) => { await supabase.rpc('mail_save_secret', { p_account: c.cuenta, p_secret: cifrar(s) }); };
     if (c.proveedor === 'zoho') await zohoEnviar(descifrar(llave), c, guardar);
     else await gmailEnviar(descifrar(llave), c);

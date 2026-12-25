@@ -4,9 +4,8 @@ import { ViewHead } from '@/components/bits';
 import { DeleteButton } from '@/components/delete-button';
 import { BotonConectar } from '@/components/bandeja-conectar';
 import { actualizarCuenta, agregarImap, aplicarReglas, borrarRegla, crearRegla, quitarCuenta } from '@/lib/bandeja/actions';
-import { COLORES, ETIQUETAS, PROVEEDOR, type Cuenta, type Regla } from '@/lib/bandeja/tipos';
+import { COLORES, ETIQUETAS, PROVEEDOR, PUEDE_ENVIAR, type Cuenta, type Regla } from '@/lib/bandeja/tipos';
 import { zohoConfigurado } from '@/lib/bandeja/zoho';
-import { PUEDE_ENVIAR } from '@/lib/bandeja/oauth';
 import { outlookConfigurado } from '@/lib/bandeja/outlook';
 import { googleConfigured } from '@/lib/google';
 import { bandejaConfigurada } from '@/lib/bandeja/cifrado';
@@ -50,7 +49,7 @@ export default async function Cuentas({ searchParams }: { searchParams: Promise<
                       <div><b>{x.name || x.email}</b><span className="muted">{x.name ? `${x.email} · ` : ''}{PROVEEDOR[x.provider]}{x.last_sync ? '' : ' · sin revisar todavía'}</span></div>
                     </div>
                     {x.last_error && <p className="err">{x.last_error}</p>}
-                    {PUEDE_ENVIAR(x.provider) && (x.can_send ? <p className="note">Lee y envía. Cada correo sale solo cuando lo revisas y tocas Enviar.</p> : listo && (
+                    {PUEDE_ENVIAR(x) && (x.can_send ? <p className="note">Lee y envía. Cada correo sale solo cuando lo revisas y tocas Enviar.</p> : listo && (
                       <form className="inline" action="/api/bandeja/conectar" method="get">
                         <input type="hidden" name="proveedor" value={x.provider} /><input type="hidden" name="etiqueta" value={x.label} /><input type="hidden" name="enviar" value="1" />
                         <BotonConectar proveedor={x.provider as 'zoho' | 'google'} texto="Activar el envío" enviar />
