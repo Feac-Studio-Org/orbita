@@ -7,7 +7,7 @@ export const COLORES = ['#9f8fe8', '#6fc3a8', '#e8b86f', '#e88f8f', '#7fb2e8', '
 
 export type Cuenta = {
   id: string; provider: Proveedor; email: string; label: Etiqueta; name: string; color: string; position: number;
-  sync_cursor: Record<string, any>; last_sync: string | null; last_error: string | null;
+  sync_cursor: Record<string, any>; last_sync: string | null; last_error: string | null; can_send?: boolean;
 };
 
 /** Lo único que Órbita guarda de cada correo. */
@@ -27,6 +27,19 @@ export type Contenido = {
   html: string | null; texto: string; para: string; cc: string; responder: string;
   adjuntos: { n: number; nombre: string; tamano: number }[];
 };
+
+/** Un correo listo para salir. `responde` es el id, en su cuenta, del correo que contesta. */
+export type Salida = { de: string; para: string; cc: string; asunto: string; cuerpo: string; responde: string | null };
+
+/** Se sabe con certeza que el correo no salió. Cualquier otro error al enviar deja la duda. */
+export class NoSalio extends Error {}
+
+export type EstadoBorrador = 'draft' | 'sending' | 'sent' | 'failed' | 'unknown';
+export type Borrador = {
+  id: string; account_id: string; reply_to: string | null; to_addrs: string; cc_addrs: string; subject: string; body: string;
+  status: EstadoBorrador; version: number; origin: 'person' | 'assistant'; error: string | null; approved_at: string | null; sent_at: string | null; updated_at: string;
+};
+export const CAMPOS_BORRADOR = 'id, account_id, reply_to, to_addrs, cc_addrs, subject, body, status, version, origin, error, approved_at, sent_at, updated_at';
 
 /** El correo ya no está donde se encontró. */
 export const YA_NO_ESTA = 'Este correo ya no está en la cuenta: lo borraron o lo movieron de carpeta.';

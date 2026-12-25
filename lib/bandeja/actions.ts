@@ -6,6 +6,7 @@ import { cifrar } from './cifrado';
 import { adivinarServidor, imapProbar, type ImapSecreto } from './imap';
 import { proyectoPorReglas, sincronizarTodo } from './sync';
 import { guardarCuenta } from './cuentas';
+import { enviarBorrador } from './enviar';
 import { COLORES, ETIQUETAS, type Regla } from './tipos';
 
 const s = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
@@ -138,10 +139,56 @@ export async function aplicarReglas() {
 }
 
 /** App de escritorio: pase de un solo uso para conectar la cuenta en el navegador del sistema, donde ya están abiertas las cuentas. */
-export async function paseNavegador(proveedor: string, grupo: string) {
+export async function paseNavegador(proveedor: string, grupo: string, enviar = false) {
   const { supabase } = await requireUser();
   const p = proveedor === 'google' || proveedor === 'microsoft' ? proveedor : 'zoho';
-  const { data, error } = await supabase.rpc('bandeja_pase_crear', { p_proveedor: p, p_etiqueta: etiqueta(grupo) });
+  const { data, error } = await supabase.rpc('bandeja_pase_crear', { p_proveedor: p, p_etiqueta: etiqueta(grupo), p_enviar: enviar });
   if (error || !data) return { error: 'No se pudo preparar la conexión. Intenta de nuevo.' };
   return { ruta: `/api/bandeja/navegador?pase=${data as string}` };
+}
+
+/** Guarda el borrador (nuevo o ya empezado). «revisar» lleva a la pantalla donde se lee tal como saldrá. */
+export async function guardarBorrador(f: FormData) {
+  const { supabase } = await requireUser();
+  const id = s(f, 'id'), responde = s(f, 'reply_to');
+  const datos = { account_id: s(f, 'account'), to_addrs: s(f, 'to'), cc_addrs: s(f, 'cc'), subject: s(f, 'subject').slice(0, 300), body: String(f.get('body') ?? '').slice(0, 50_000) };
+  const r = id
+    ? await supabase.from('mail_drafts').update({ ...datos, status: 'draft', error: null, origin: 'person' }).eq('id', id).select('id').maybeSingle()
+    : await supabase.from('mail_drafts').insert({ ...datos, reply_to: responde || null }).select('id').maybeSingle();
+  if (r.error || !r.data) return { error: r.error?.message ?? 'Ese borrador ya se envió o ya no existe.' };
+  revalidatePath('/bandeja', 'layout');
+  redirect(s(f, 'que') === 'revisar' ? `/bandeja/borradores/${r.data.id}` : `/bandeja/borradores?ok=${encodeURIComponent('Borrador guardado.')}`);
+}
+
+/** Solo se llama desde la pantalla de revisión, con la versión que la persona leyó. */
+export async function enviarRevisado(f: FormData) {
+  const { supabase } = await requireUser();
+  const ruta = `/bandeja/borradores/${encodeURIComponent(s(f, 'id'))}`;
+  let r: Awaited<ReturnType<typeof enviarBorrador>>;
+  try {
+    r = await enviarBorrador(supabase, s(f, 'id'), Number(s(f, 'version')));
+  } catch (e) {
+    const m = (e as Error).message;
+    // Un segundo clic no es un error: la pantalla ya muestra cómo va el primero.
+    return /ya se (está enviando|había enviado)/.test(m) ? redirect(ruta) : volver(ruta, m);
+  }
+  revalidatePath('/bandeja', 'layout');
+  redirect(r.estado === 'sent' ? `${ruta}?ok=${encodeURIComponent('Correo enviado.')}` : ruta);
+}
+
+export async function resolverBorrador(f: FormData) {
+  const { supabase } = await requireUser();
+  const ruta = `/bandeja/borradores/${encodeURIComponent(s(f, 'id'))}`, salio = s(f, 'salio') === 'si';
+  const { error } = await supabase.rpc('mail_draft_resolve', { p_id: s(f, 'id'), p_sent: salio });
+  if (error) volver(ruta, error.message);
+  revalidatePath('/bandeja', 'layout');
+  volver(ruta, salio ? 'Quedó como enviado.' : 'Volvió a ser un borrador. Puedes enviarlo de nuevo.', 'ok');
+}
+
+export async function borrarBorrador(f: FormData) {
+  const { supabase } = await requireUser();
+  const { error, count } = await supabase.from('mail_drafts').delete({ count: 'exact' }).eq('id', s(f, 'id'));
+  if (error || !count) volver('/bandeja/borradores', 'No se pudo borrar: puede que ya se haya enviado.');
+  revalidatePath('/bandeja', 'layout');
+  volver('/bandeja/borradores', 'Borrador borrado.', 'ok');
 }

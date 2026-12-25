@@ -6,6 +6,7 @@ import { BotonConectar } from '@/components/bandeja-conectar';
 import { actualizarCuenta, agregarImap, aplicarReglas, borrarRegla, crearRegla, quitarCuenta } from '@/lib/bandeja/actions';
 import { COLORES, ETIQUETAS, PROVEEDOR, type Cuenta, type Regla } from '@/lib/bandeja/tipos';
 import { zohoConfigurado } from '@/lib/bandeja/zoho';
+import { PUEDE_ENVIAR } from '@/lib/bandeja/oauth';
 import { outlookConfigurado } from '@/lib/bandeja/outlook';
 import { googleConfigured } from '@/lib/google';
 import { bandejaConfigurada } from '@/lib/bandeja/cifrado';
@@ -18,7 +19,7 @@ export default async function Cuentas({ searchParams }: { searchParams: Promise<
   const sp = await searchParams;
   const { supabase, user, projects } = await getContext();
   const [{ data: c }, { data: r }] = await Promise.all([
-    supabase.from('mail_accounts').select('id, provider, email, label, name, color, position, last_sync, last_error').eq('user_id', user.id).order('position'),
+    supabase.from('mail_accounts').select('id, provider, email, label, name, color, position, last_sync, last_error, can_send').eq('user_id', user.id).order('position'),
     supabase.from('mail_rules').select('id, field, contains, project_id, position').eq('user_id', user.id).order('position'),
   ]);
   const cuentas = (c ?? []) as Cuenta[];
@@ -49,6 +50,13 @@ export default async function Cuentas({ searchParams }: { searchParams: Promise<
                       <div><b>{x.name || x.email}</b><span className="muted">{x.name ? `${x.email} · ` : ''}{PROVEEDOR[x.provider]}{x.last_sync ? '' : ' · sin revisar todavía'}</span></div>
                     </div>
                     {x.last_error && <p className="err">{x.last_error}</p>}
+                    {PUEDE_ENVIAR(x.provider) && (x.can_send ? <p className="note">Lee y envía. Cada correo sale solo cuando lo revisas y tocas Enviar.</p> : listo && (
+                      <form className="inline" action="/api/bandeja/conectar" method="get">
+                        <input type="hidden" name="proveedor" value={x.provider} /><input type="hidden" name="etiqueta" value={x.label} /><input type="hidden" name="enviar" value="1" />
+                        <BotonConectar proveedor={x.provider as 'zoho' | 'google'} texto="Activar el envío" enviar />
+                        <span className="note">Solo lee. Al activarlo, elige la cuenta {x.email}.</span>
+                      </form>
+                    ))}
                     <form className="inline" action={actualizarCuenta}>
                       <input type="hidden" name="id" value={x.id} />
                       <input className="inp" name="name" defaultValue={x.name} placeholder="Nombre visible, por ejemplo FEAC" maxLength={60} aria-label="Nombre visible" />
@@ -66,7 +74,7 @@ export default async function Cuentas({ searchParams }: { searchParams: Promise<
       </section>
 
       <section className="panel">
-        <div className="panel-head"><h2>Conectar una cuenta</h2><span className="label">Órbita solo lee</span></div>
+        <div className="panel-head"><h2>Conectar una cuenta</h2><span className="label">Al conectar, solo lectura</span></div>
         <div className="bj-conectar">
           {([['zoho', 'Zoho Mail', 'Para los correos @feac.app. Se ven todas sus carpetas.', zohoConfigurado()], ['google', 'Gmail', 'Cuentas de Gmail o de Google Workspace, como las de muchas universidades.', googleConfigured()], ['microsoft', 'Outlook', 'Outlook, Hotmail o Live, y correos de empresas o universidades con Microsoft 365.', outlookConfigurado()]] as const).map(([p, t, d, ok]) => (
             <form key={p} className="bj-opcion" action="/api/bandeja/conectar" method="get">

@@ -1149,6 +1149,13 @@ input[type="color"]::-moz-color-swatch { border: 0; border-radius: 7px; }
 .bj-plano a { color: var(--violet-hi); }
 .bj-falla { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .bj-falla .bj-plano { color: var(--mute); width: 100%; }
+.bj-redactar .bj-campo { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; align-items: center; font-size: 13.5px; }
+.bj-redactar .bj-campo > span { color: var(--mute); }
+.bj-redactar .bj-campo .inp { width: 100%; }
+.bj-redactar .bj-texto { min-height: max(260px, 38vh); font-size: 14.5px; line-height: 1.65; }
+.bj-par { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 20px; align-items: start; }
+.bj-sale { font-size: 14px; gap: 6px 16px; }
+.bj-sale dd { color: var(--paper); max-height: none; }
 .bj-lado { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .bj-lado .pill { justify-content: center; }
 .bj-cuentas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 18px; }

@@ -1,9 +1,11 @@
 import 'server-only';
 import { isUtf8 } from 'node:buffer';
-import { DIAS_INICIALES, DIAS_LEIDO, MAX_POR_CARPETA, resumen, YA_NO_ESTA, type Correo, type Lote, type Original } from './tipos';
+import { DIAS_INICIALES, DIAS_LEIDO, MAX_POR_CARPETA, NoSalio, resumen, YA_NO_ESTA, type Correo, type Lote, type Original, type Salida } from './tipos';
 
 /** Zoho Mail por su API (OAuth). Se crea el cliente en api-console.zoho.com con ZOHO_CLIENT_ID y ZOHO_CLIENT_SECRET. */
 export const ZOHO_SCOPES = ['ZohoMail.accounts.READ', 'ZohoMail.folders.READ', 'ZohoMail.messages.READ'];
+/** Se pide aparte, solo para las cuentas desde las que la persona quiere enviar. */
+const ZOHO_ENVIO = 'ZohoMail.messages.CREATE';
 const ACCOUNTS_DEFAULT = 'https://accounts.zoho.com';
 
 export type ZohoSecreto = { refresh_token: string; accounts: string; account_id: string; acceso?: string; vence?: number };
@@ -18,9 +20,9 @@ export function servidorZoho(s?: string | null) {
 }
 const apiMail = (accounts: string) => accounts.replace('://accounts.', '://mail.');
 
-export function zohoAuthUrl(redirectUri: string, state: string) {
+export function zohoAuthUrl(redirectUri: string, state: string, enviar = false) {
   const q = new URLSearchParams({
-    scope: ZOHO_SCOPES.join(','), client_id: process.env.ZOHO_CLIENT_ID!, response_type: 'code',
+    scope: [...ZOHO_SCOPES, ...(enviar ? [ZOHO_ENVIO] : [])].join(','), client_id: process.env.ZOHO_CLIENT_ID!, response_type: 'code',
     access_type: 'offline', prompt: 'consent', redirect_uri: redirectUri, state,
   });
   return `${ACCOUNTS_DEFAULT}/oauth/v2/auth?${q}`;
@@ -79,6 +81,46 @@ export async function zohoOriginal(s: ZohoSecreto, id: string): Promise<Original
     return { fuente: bytes(r.content), secreto };
   } catch (e) {
     throw e instanceof ErrorZoho && !e.sinAcceso && (e.estado === 404 || e.estado === 400) ? new Error(YA_NO_ESTA) : e;
+  }
+}
+
+/** Envía o responde en texto simple. Lanza NoSalio cuando Zoho lo rechazó; un corte o un error de su servidor deja la duda. */
+export async function zohoEnviar(s: ZohoSecreto, c: Salida, guardar: (s: ZohoSecreto) => Promise<void>) {
+  let rechazado = false; // Zoho no aceptó el acceso: el correo no salió
+  const mandar = async (acceso: string) => {
+    rechazado = false;
+    const r = await fetch(`${apiMail(s.accounts)}/api/accounts/${s.account_id}/messages${c.responde ? `/${encodeURIComponent(c.responde)}` : ''}`, {
+      method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(25_000),
+      headers: { Authorization: `Zoho-oauthtoken ${acceso}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        fromAddress: c.de, toAddress: c.para.replace(/, /g, ','), ...(c.cc ? { ccAddress: c.cc.replace(/, /g, ',') } : {}),
+        subject: c.asunto, content: c.cuerpo, mailFormat: 'plaintext', encoding: 'UTF-8', ...(c.responde ? { action: 'reply' } : {}),
+      }),
+    });
+    const cuerpo = await r.text().catch(() => '');
+    if (r.ok) return;
+    const e = new ErrorZoho(r.status, '/messages', cuerpo);
+    rechazado = e.sinAcceso;
+    if (e.sinAcceso || r.status >= 500) throw e; // sin acceso: conAcceso pide otro y repite, porque Zoho no lo tomó
+    if (/INVALID_OAUTHSCOPE/i.test(cuerpo)) throw new NoSalio('Zoho no dio permiso para enviar. Activa el envío de nuevo en Cuentas y reglas.');
+    throw new NoSalio(`Zoho no aceptó el correo (${r.status}). Revisa las direcciones e intenta de nuevo.`);
+  };
+  let acceso = s;
+  if (!s.acceso || (s.vence ?? 0) <= Date.now() + 60_000) {
+    // El acceso se pide antes: si falla aquí, es seguro que no salió nada.
+    try {
+      const t = await token(s.accounts, { refresh_token: s.refresh_token, grant_type: 'refresh_token' });
+      acceso = { ...s, acceso: t.access_token!, vence: Date.now() + (t.expires_in ?? 3600) * 1000 };
+    } catch (e) {
+      throw new NoSalio((e as Error).message);
+    }
+    await guardar(acceso);
+  }
+  try {
+    const { secreto } = await conAcceso(acceso, mandar);
+    if (secreto) await guardar(secreto).catch(() => {}); // el correo ya salió: que esto falle no lo cambia
+  } catch (e) {
+    throw rechazado ? new NoSalio('Zoho ya no da acceso a esta cuenta. Conéctala de nuevo.') : e;
   }
 }
 

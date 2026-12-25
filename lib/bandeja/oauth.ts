@@ -1,12 +1,15 @@
 import 'server-only';
 import { authUrl, googleConfigured } from '@/lib/google';
-import { GMAIL_SCOPES } from './gmail';
+import { GMAIL_ENVIO, GMAIL_SCOPES } from './gmail';
 import { outlookAuthUrl, outlookConfigurado } from './outlook';
 import { zohoAuthUrl, zohoConfigurado } from './zoho';
 
 /** Proveedores que se conectan con permiso (OAuth). IMAP va aparte, con contraseña de aplicación. */
 export type ProveedorOAuth = 'zoho' | 'google' | 'microsoft';
 export const NOMBRE_OAUTH: Record<ProveedorOAuth, string> = { zoho: 'Zoho Mail', google: 'Gmail', microsoft: 'Outlook' };
+
+/** Proveedores desde los que Órbita sabe enviar. */
+export const PUEDE_ENVIAR = (p: string) => p === 'zoho' || p === 'google';
 
 export const proveedorOAuth = (v: string | null | undefined): ProveedorOAuth => (v === 'google' || v === 'microsoft' ? v : 'zoho');
 
@@ -15,6 +18,6 @@ export function oauthConfigurado(p: ProveedorOAuth) {
 }
 
 /** Página del proveedor donde la persona escoge la cuenta y da permiso. */
-export function urlPermiso(p: ProveedorOAuth, vuelta: string, state: string) {
-  return p === 'google' ? authUrl(vuelta, state, GMAIL_SCOPES) : p === 'microsoft' ? outlookAuthUrl(vuelta, state) : zohoAuthUrl(vuelta, state);
+export function urlPermiso(p: ProveedorOAuth, vuelta: string, state: string, enviar = false) {
+  return p === 'google' ? authUrl(vuelta, state, enviar ? [...GMAIL_SCOPES, GMAIL_ENVIO] : GMAIL_SCOPES) : p === 'microsoft' ? outlookAuthUrl(vuelta, state) : zohoAuthUrl(vuelta, state, enviar);
 }

@@ -32,7 +32,7 @@ El token de Google de cada persona queda en un esquema privado de la base y solo
 
 En Órbita → Asistente genera un token. Te da una dirección `https://<tu-dirección>/api/mcp/<token>` para pegarla en tu IA como conector MCP remoto. Si la IA permite encabezados, usa `https://<tu-dirección>/api/mcp` con `Authorization: Bearer <token>`.
 
-Herramientas: `contexto`, `mi_dia`, `listar_tareas`, `ver_tarea`, `registrar_avance`, `crear_tarea`, `ver_proyecto`, `leer_documento`, `guardar_documento`, `anotar_gasto`, `ver_correos`, `buscar_correos` y `leer_correo` (solo leen la Bandeja; funciones en `supabase/bandeja-mcp.sql`; `leer_correo` pide además el permiso «Leer correos completos»). Cada una llama a una función de la base que valida el token, los permisos por espacio y lo que el usuario autorizó.
+Herramientas: `contexto`, `mi_dia`, `listar_tareas`, `ver_tarea`, `registrar_avance`, `crear_tarea`, `ver_proyecto`, `leer_documento`, `guardar_documento`, `anotar_gasto`, `ver_correos`, `buscar_correos` y `leer_correo` (solo leen la Bandeja; funciones en `supabase/bandeja-mcp.sql`; `leer_correo` pide además el permiso «Leer correos completos»). `crear_borrador`, `editar_borrador` y `ver_borradores` (`supabase/bandeja-envio.sql`) solo escriben borradores: enviar se hace en pantalla, con la versión que la persona revisó. Cada una llama a una función de la base que valida el token, los permisos por espacio y lo que el usuario autorizó.
 
 ## Desarrollo
 

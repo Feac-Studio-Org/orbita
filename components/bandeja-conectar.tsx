@@ -7,7 +7,7 @@ import { paseNavegador } from '@/lib/bandeja/actions';
  * Botón "Conectar". En la web envía el formulario como siempre. En la app de escritorio abre la conexión
  * en el navegador del sistema (donde ya están abiertas las cuentas) y, al volver a la app, recarga la lista.
  */
-export function BotonConectar({ proveedor, texto }: { proveedor: 'zoho' | 'google' | 'microsoft'; texto: string }) {
+export function BotonConectar({ proveedor, texto, enviar = false }: { proveedor: 'zoho' | 'google' | 'microsoft'; texto: string; enviar?: boolean }) {
   const router = useRouter();
   const [esperando, setEsperando] = useState(false);
   const [error, setError] = useState('');
@@ -24,7 +24,7 @@ export function BotonConectar({ proveedor, texto }: { proveedor: 'zoho' | 'googl
     e.preventDefault();
     setError('');
     const grupo = String(new FormData(e.currentTarget.form!).get('etiqueta') ?? 'personal');
-    const r = await paseNavegador(proveedor, grupo);
+    const r = await paseNavegador(proveedor, grupo, enviar);
     if ('error' in r) { setError(r.error ?? ''); return; }
     window.open(new URL(r.ruta, window.location.origin).toString(), '_blank');
     setEsperando(true);
@@ -32,7 +32,7 @@ export function BotonConectar({ proveedor, texto }: { proveedor: 'zoho' | 'googl
 
   return (
     <>
-      <button className="pill solid mini" type="submit" onClick={clic}>{texto}</button>
+      <button className={enviar ? 'pill mini' : 'pill solid mini'} type="submit" onClick={clic}>{texto}</button>
       {esperando && <span className="note" role="status">Sigue en tu navegador: elige la cuenta y acepta. Al volver aquí aparece en la lista.</span>}
       {error && <span className="err" role="alert">{error}</span>}
     </>

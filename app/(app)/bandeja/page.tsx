@@ -28,7 +28,7 @@ const fechaLarga = (iso: string) => new Date(iso).toLocaleString('es-CO', { time
 export default async function Bandeja({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const { supabase, user, projects } = await getContext();
-  const { data: filasCuentas } = await supabase.from('mail_accounts').select('id, provider, email, label, name, color, position, last_sync, last_error').eq('user_id', user.id).order('position');
+  const { data: filasCuentas } = await supabase.from('mail_accounts').select('id, provider, email, label, name, color, position, last_sync, last_error, can_send').eq('user_id', user.id).order('position');
   const cuentas = (filasCuentas ?? []) as Cuenta[];
 
   if (!cuentas.length) {
@@ -37,7 +37,7 @@ export default async function Bandeja({ searchParams }: { searchParams: Promise<
         <ViewHead label="Tus correos · solo tú los ves" title="Bandeja" text="Los correos de todas tus cuentas en un solo lugar, con filtros por cuenta, carpeta y proyecto." />
         <section className="panel bj-vacio">
           <b>Todavía no has conectado ninguna cuenta</b>
-          <p className="muted">Puedes conectar varias: la del trabajo, la de la universidad y la personal. Órbita solo lee; para responder se abre el correo en su página.</p>
+          <p className="muted">Puedes conectar varias: la del trabajo, la de la universidad y la personal. Al conectarlas Órbita solo lee; el envío se activa aparte, cuenta por cuenta.</p>
           <Link className="pill solid" href="/bandeja/cuentas"><span className="pill__dot" />Conectar una cuenta</Link>
         </section>
       </>
@@ -64,11 +64,12 @@ export default async function Bandeja({ searchParams }: { searchParams: Promise<
   if (sp.hasta && /^\d{4}-\d{2}-\d{2}$/.test(sp.hasta)) q = q.lte('sent_at', `${sp.hasta}T23:59:59-05:00`);
   if (texto) q = q.or(['subject', 'from_name', 'from_email', 'snippet'].map((c) => `${c}.ilike.*${texto}*`).join(','));
 
-  const [{ data: filas }, { data: sinLeer }, { data: carpetasRows }, { data: elegido }] = await Promise.all([
+  const [{ data: filas }, { data: sinLeer }, { data: carpetasRows }, { data: elegido }, { count: porEnviar }] = await Promise.all([
     q,
     supabase.from('mail_messages').select('account_id').eq('user_id', user.id).eq('unread', true).limit(5000),
     cuenta ? supabase.from('mail_messages').select('folder').eq('account_id', cuenta.id).limit(5000) : Promise.resolve({ data: [] as { folder: string }[] }),
     sp.c ? supabase.from('mail_messages').select('*').eq('id', sp.c).eq('user_id', user.id).maybeSingle() : Promise.resolve({ data: null }),
+    supabase.from('mail_drafts').select('id', { count: 'exact', head: true }).eq('user_id', user.id).neq('status', 'sent'),
   ]);
   const correos = ((filas ?? []) as Fila[]).slice(0, limite);
   const hayMas = (filas ?? []).length > limite;
@@ -121,9 +122,9 @@ export default async function Bandeja({ searchParams }: { searchParams: Promise<
           </article>
           <aside className="bj-lado">
             <section className="panel">
-              {sel.web_url
-                ? <><a className="pill solid" href={sel.web_url} target="_blank" rel="noopener noreferrer">{enSuPagina}</a><p className="note">Órbita solo lee: para responder, ábrelo en su página.</p></>
-                : <p className="note">Órbita solo lee: para responder, abre el correo en su programa o página.</p>}
+              {c?.can_send && <Link className="pill solid" href={`/bandeja/redactar?responder=${sel.id}`}>Responder</Link>}
+              {sel.web_url && <a className={c?.can_send ? 'pill' : 'pill solid'} href={sel.web_url} target="_blank" rel="noopener noreferrer">{enSuPagina}</a>}
+              {!c?.can_send && <p className="note">Esta cuenta solo lee: para responder, abre el correo en su página{c && (c.provider === 'zoho' || c.provider === 'google') ? <> o <Link className="link" href="/bandeja/cuentas">activa el envío</Link></> : ''}.</p>}
             </section>
             <section className="panel">
               <div className="panel-head"><h2>Proyecto</h2>{p && !sel.project_manual && <span className="tag v">por regla</span>}</div>
@@ -162,10 +163,12 @@ export default async function Bandeja({ searchParams }: { searchParams: Promise<
 
   return (
     <>
-      <ViewHead label="Tus correos · solo tú los ves" title="Bandeja" text="Todas tus cuentas juntas o por separado. Órbita solo lee: para responder, abre el correo en su página.">
+      <ViewHead label="Tus correos · solo tú los ves" title="Bandeja" text="Todas tus cuentas juntas o por separado.">
         <div className="inline">
           <BandejaSync ultima={ultima} />
+          <Link className="pill" href="/bandeja/borradores">Borradores y enviados{!!porEnviar && <span className="tab-n">{porEnviar}</span>}</Link>
           <Link className="pill" href="/bandeja/cuentas">Cuentas y reglas</Link>
+          <Link className="pill solid" href="/bandeja/redactar">Redactar</Link>
         </div>
       </ViewHead>
 

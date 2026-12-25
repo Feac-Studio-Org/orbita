@@ -1,9 +1,10 @@
 import 'server-only';
 import { accessToken } from '@/lib/google';
-import { DIAS_INICIALES, DIAS_LEIDO, MAX_POR_CARPETA, resumen, YA_NO_ESTA, type Correo, type Lote, type Original } from './tipos';
+import { DIAS_INICIALES, DIAS_LEIDO, MAX_POR_CARPETA, NoSalio, resumen, YA_NO_ESTA, type Correo, type Lote, type Original, type Salida } from './tipos';
 
-/** Gmail con el mismo cliente de Google de Órbita. Solo lectura. */
+/** Gmail con el mismo cliente de Google de Órbita. Leer es lo de siempre; enviar se pide aparte y por cuenta. */
 export const GMAIL_SCOPES = ['openid', 'email', 'https://www.googleapis.com/auth/gmail.readonly'];
+export const GMAIL_ENVIO = 'https://www.googleapis.com/auth/gmail.send';
 const API = 'https://gmail.googleapis.com/gmail/v1/users/me';
 
 export type GmailSecreto = { refresh_token: string };
@@ -37,6 +38,49 @@ async function acceso(s: GmailSecreto) {
 export async function gmailOriginal(s: GmailSecreto, id: string): Promise<Original> {
   const m = await get<{ raw: string }>(await acceso(s), `/messages/${encodeURIComponent(id)}?format=raw`);
   return { fuente: Buffer.from(m.raw, 'base64url') };
+}
+
+const palabra = (t: string) => (/^[\x20-\x7e]*$/.test(t) ? t : (t.match(/[\s\S]{1,12}/gu) ?? []).map((x) => `=?UTF-8?B?${Buffer.from(x, 'utf8').toString('base64')}?=`).join('\r\n '));
+const sinSaltos = (t: string) => t.replace(/[\r\n]+/g, ' ');
+
+/** El correo en su formato de internet: texto simple, con lo necesario para que la respuesta quede en la misma conversación. */
+export function mime(c: Salida, hilo?: { id: string; referencias: string }) {
+  return [
+    `From: <${sinSaltos(c.de)}>`, `To: ${sinSaltos(c.para)}`, ...(c.cc ? [`Cc: ${sinSaltos(c.cc)}`] : []), `Subject: ${palabra(sinSaltos(c.asunto))}`,
+    ...(hilo?.id ? [`In-Reply-To: ${sinSaltos(hilo.id)}`, `References: ${sinSaltos(`${hilo.referencias} ${hilo.id}`.trim())}`] : []),
+    'MIME-Version: 1.0', 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '',
+    Buffer.from(c.cuerpo.replace(/\r?\n/g, '\r\n'), 'utf8').toString('base64').replace(/.{76}(?=.)/g, '$&\r\n'), '',
+  ].join('\r\n');
+}
+
+/** Envía desde Gmail. Lanza NoSalio cuando Google lo rechazó o no se alcanzó a pedir; un corte o un error de su servidor deja la duda. */
+export async function gmailEnviar(s: GmailSecreto, c: Salida) {
+  let token: string, hilo: { id: string; referencias: string } | undefined, threadId: string | undefined;
+  try {
+    token = await acceso(s);
+    if (c.responde) {
+      const m = await get<GMsg & { threadId?: string }>(token, `/messages/${encodeURIComponent(c.responde)}?format=metadata&metadataHeaders=Message-ID&metadataHeaders=References`);
+      const h = (n: string) => m.payload?.headers?.find((x) => x.name.toLowerCase() === n)?.value ?? '';
+      threadId = m.threadId;
+      hilo = { id: h('message-id'), referencias: h('references') };
+    }
+  } catch (e) {
+    throw new NoSalio((e as Error).message);
+  }
+  const r = await fetch(`${API}/messages/send`, {
+    method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(25_000),
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ raw: Buffer.from(mime(c, hilo), 'utf8').toString('base64url'), ...(threadId ? { threadId } : {}) }),
+  });
+  if (r.ok) return;
+  if (r.status >= 500) throw new Error(`Gmail respondió ${r.status}`);
+  const cuerpo = await r.text().catch(() => '');
+  if (r.status === 401 || /insufficient|ACCESS_TOKEN_SCOPE/i.test(cuerpo)) {
+    accesos.delete(s.refresh_token);
+    throw new NoSalio('Google no dio permiso para enviar. Activa el envío de nuevo en Cuentas y reglas.');
+  }
+  if (r.status === 429) throw new NoSalio('Gmail pidió esperar antes de enviar más correos.');
+  throw new NoSalio(`Gmail no aceptó el correo (${r.status}). Revisa las direcciones e intenta de nuevo.`);
 }
 
 async function ids(token: string, q: string, max: number) {

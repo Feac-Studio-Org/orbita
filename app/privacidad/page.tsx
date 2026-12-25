@@ -17,11 +17,12 @@ export default function Privacidad() {
         <li>Tu cuenta: correo y nombre.</li>
         <li>Lo que tú escribes en Órbita: proyectos, tareas, notas, horario, finanzas y mensajes.</li>
         <li>Si conectas un correo (Gmail, Zoho u otro): remitente, asunto, un fragmento inicial, fecha, carpeta y si está leído o no. El correo completo y sus adjuntos se piden a tu cuenta cuando los abres y no se guardan.</li>
+        <li>Si activas el envío en una cuenta: los correos que escribes en Órbita (destinatarios, asunto y texto), para que tengas tus borradores y el registro de lo que enviaste.</li>
         <li>Si conectas Google Calendar o Google Drive: los eventos y los archivos que Órbita crea o muestra para ti.</li>
       </ul>
 
       <h2>Datos de Google</h2>
-      <p>Órbita pide a Google solo los permisos necesarios: leer el correo (gmail.readonly) para mostrarlo en tu Bandeja, ver y crear eventos de tu calendario, y acceder solo a los archivos de Drive que crea Órbita (drive.file).</p>
+      <p>Órbita pide a Google solo los permisos necesarios: leer el correo (gmail.readonly) para mostrarlo en tu Bandeja; enviar correo (gmail.send), solo si activas el envío en esa cuenta y solo los correos que revisas y apruebas uno por uno; ver y crear eventos de tu calendario, y acceder solo a los archivos de Drive que crea Órbita (drive.file).</p>
       <p>El uso y la transferencia a cualquier otra aplicación de la información recibida de las APIs de Google cumplen la <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noreferrer">Política de datos de usuario de los servicios de API de Google</a>, incluidos los requisitos de Uso limitado. En concreto:</p>
       <ul>
         <li>Los datos de Google se usan solo para mostrarte tu información dentro de Órbita.</li>
