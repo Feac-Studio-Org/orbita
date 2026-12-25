@@ -34,10 +34,10 @@ export default function Privacidad() {
       <p>Las llaves de acceso a tus cuentas se guardan cifradas. Los datos viven en Supabase y Vercel, con conexiones cifradas, y cada usuario solo puede ver lo suyo.</p>
 
       <h2>Cómo borrarlos</h2>
-      <p>Puedes desconectar cualquier cuenta desde Órbita en cualquier momento: se borran sus llaves y sus correos. También puedes quitar el acceso desde <a href="https://myaccount.google.com/permissions" target="_blank" rel="noreferrer">la configuración de tu cuenta de Google</a>. Para borrar tu cuenta de Órbita entera, escribe a <a href="mailto:franed@feac.app">franed@feac.app</a>.</p>
+      <p>Puedes desconectar cualquier cuenta desde Órbita en cualquier momento: se borran sus llaves y sus correos. También puedes quitar el acceso desde <a href="https://myaccount.google.com/permissions" target="_blank" rel="noreferrer">la configuración de tu cuenta de Google</a>. Para borrar tu cuenta de Órbita entera, escribe a <a href="mailto:contacto@feac.app">contacto@feac.app</a>.</p>
 
       <h2>Contacto</h2>
-      <p>FEAC Estudio · <a href="mailto:franed@feac.app">franed@feac.app</a>. Ver también los <Link href="/terminos">términos de servicio</Link>.</p>
+      <p>FEAC Estudio · <a href="mailto:contacto@feac.app">contacto@feac.app</a>. Ver también los <Link href="/terminos">términos de servicio</Link>.</p>
     </Marco>
   );
 }

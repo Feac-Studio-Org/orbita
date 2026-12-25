@@ -29,7 +29,7 @@ export default function Terminos() {
       <p>Si estos términos cambian, se publicará aquí la nueva versión con su fecha.</p>
 
       <h2>Contacto</h2>
-      <p>FEAC Estudio · <a href="mailto:franed@feac.app">franed@feac.app</a></p>
+      <p>FEAC Estudio · <a href="mailto:contacto@feac.app">contacto@feac.app</a></p>
     </Marco>
   );
 }
