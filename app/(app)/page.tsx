@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { ProjectMark } from '@/components/project-mark';
@@ -7,6 +8,7 @@ import { IssueRow, Empty } from '@/components/bits';
 import { redirect } from 'next/navigation';
 import { dueLabel, type Task, type TaskList } from '@/lib/tasks';
 import { QuickTask, TaskCheck } from '@/components/task-bits';
+import { CrmHoy } from '@/components/crm-hoy';
 import { HabitToggle } from '@/components/habit-toggle';
 import { type Habit, isDue } from '@/lib/habits';
 
@@ -119,6 +121,8 @@ export default async function Home() {
           {due.length ? <div className="list">{due.map((i) => <IssueRow key={i.key} issue={i} project={projName(i.project_id)} />)}</div> : <p className="muted">Nada con fecha cercana.</p>}
         </section>}
       </div>
+
+      <Suspense fallback={null}><CrmHoy /></Suspense>
 
       {modules.goals && (goalRows ?? []).length > 0 && (
         <section className="panel">

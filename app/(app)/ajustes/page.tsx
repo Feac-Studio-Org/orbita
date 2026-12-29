@@ -37,6 +37,10 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         <div><b>Copia en Google Drive</b><span className="muted">Elige qué espacios y proyectos se guardan en tu Drive, en carpetas.</span></div>
         <span className="link">Configurar</span>
       </Link>
+      <Link href="/ajustes/crm" className="panel backup-link">
+        <div><b>Ventas de G-gesti CRM</b><span className="muted">Mira en Inicio tus oportunidades abiertas y las actividades del día.</span></div>
+        <span className="link">Configurar</span>
+      </Link>
       <form className="form" action={saveModules}>
         <section className="panel">
           <div className="panel-head"><h2>Herramientas</h2><span className="label">Úsalas juntas o por separado</span></div>
